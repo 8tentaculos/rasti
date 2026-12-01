@@ -380,6 +380,25 @@ describe('Model', () => {
             expect(prefixed.title).to.be.undefined;
         });
 
+        it('must stop keeping prototypes past a class\'s limit of attribute sets', () => {
+            class Dictionary extends Model {}
+
+            const kept = new Dictionary({ key0 : 0 });
+            for (let i = 1; i < 256; i++) new Dictionary({ [`key${i}`] : i });
+            const first = new Dictionary({ extra : 'a' });
+            const second = new Dictionary({ extra : 'b' });
+
+            // The sets already kept are still shared.
+            expect(Object.getPrototypeOf(new Dictionary({ key0 : 1 }))).to.equal(Object.getPrototypeOf(kept));
+            // A set past the limit gets a prototype of its own, per model.
+            expect(Object.getPrototypeOf(first)).to.not.equal(Object.getPrototypeOf(second));
+            expect(first).to.be.instanceOf(Dictionary);
+            expect(first.extra).to.equal('a');
+            second.extra = 'c';
+            expect(second.get('extra')).to.equal('c');
+            expect(first.extra).to.equal('a');
+        });
+
         it('must leave a field the constructor wrote alone', () => {
             const warn = console.warn;
             console.warn = () => {};

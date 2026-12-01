@@ -22,13 +22,24 @@ const shapes = new WeakMap();
 const defined = new WeakMap();
 
 /**
+ * The most sets of attributes a class keeps a prototype for. Models whose keys come
+ * from data, such as one keyed by ids, may hold a different set each, and a prototype
+ * kept for every one of them would never be released.
+ * @type {number}
+ * @private
+ */
+const MAX_SHAPES = 256;
+
+/**
  * The prototype a model takes: the one its class already gives it, with the accessors
  * for this set of attributes on top. It goes between the model and its class rather
  * than replacing anything, so methods, `instanceof` and `constructor` are untouched.
  *
  * One per class and set of attributes, which is what keeps each of them small — an
  * engine stops treating a prototype as a fixed shape once it carries a few dozen
- * properties, and the sharing is worth nothing after that.
+ * properties, and the sharing is worth nothing after that. Once a class keeps
+ * `MAX_SHAPES` of them, a model holding a set it has none for takes one of its own,
+ * released with the model.
  * @param {Model} model The model being constructed, still on its class's prototype.
  * @param {Array<string>} keys The attribute names it holds.
  * @return {object} The prototype to give the model.
@@ -47,7 +58,7 @@ const shapeFor = (model, keys) => {
     if (!shape) {
         shape = Object.create(Object.getPrototypeOf(model));
         defined.set(shape, new Set());
-        byShape.set(id, shape);
+        if (byShape.size < MAX_SHAPES) byShape.set(id, shape);
     }
 
     return shape;
@@ -231,7 +242,8 @@ export default class Model extends Emitter {
      *
      * The accessors are generated once for each class and set of attributes, on a
      * prototype shared by every model holding them, so they are inherited rather than
-     * own properties of the model.
+     * own properties of the model. A class shares them for up to 256 sets; a model
+     * holding any other set gets a prototype of its own.
      *
      * @param {string} key Attribute key from `this.attributes`
      * @example

@@ -1098,7 +1098,8 @@ Override with an empty method if you don't want automatic getters/setters.
 
 The accessors are generated once for each class and set of attributes, on a
 prototype shared by every model holding them, so they are inherited rather than
-own properties of the model.
+own properties of the model. A class shares them for up to 256 sets; a model
+holding any other set gets a prototype of its own.
 
 **Kind**: instance method of [<code>Model</code>](#module_model)  
 
