@@ -99,10 +99,11 @@ export default class Emitter {
     once(type, listener) {
         // Validate listener.
         validateListener(listener);
-        // Wrap listener to remove it after it is called.
+        // Wrap listener to remove it before it is called, so it runs once even when it
+        // throws or emits the same event.
         const wrapper = (...args) => {
-            listener(...args);
             this.off(type, wrapper);
+            listener(...args);
         };
         // Add listener.
         return this.on(type, wrapper);
@@ -222,10 +223,11 @@ export default class Emitter {
      */
     listenToOnce(emitter, type, listener) {
         validateListener(listener);
-        // Wrap listener to remove it after it is called.
+        // Wrap listener to remove it before it is called, so it runs once even when it
+        // throws or emits the same event.
         const wrapper = (...args) => {
-            listener(...args);
             this.stopListening(emitter, type, wrapper);
+            listener(...args);
         };
         // Add listener.
         return this.listenTo(emitter, type, wrapper);
