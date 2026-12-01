@@ -21,16 +21,17 @@ const unwrap = (partial, value) => {
  * partials, which contribute no node of their own. A partial that has not rendered yet
  * has no slot to look into, and is taken as resolvable rather than reported. A
  * container's root also accepts the content slotted into it, written by another
- * component, when it has a single root element to stand on. Development only.
+ * component, when it resolves to a single root element to stand on, through the
+ * transparent partials around it as well. Development only.
  * @param {Partial} partial The partial holding the value.
  * @param {any} value The value to resolve.
  * @return {boolean} True if the value stands for a child component.
  * @private
  */
 const resolvesToChild = (partial, value) => {
-    if (partial.isRoot && partial.isPartial(value) && value.owner !== partial.owner &&
-        !value.isTransparent() && value.constructor.singleRoot) return true;
     const resolved = unwrap(partial, value);
+    if (partial.isRoot && partial.isPartial(resolved) && resolved.owner !== partial.owner &&
+        !resolved.isTransparent() && resolved.constructor.singleRoot) return true;
     // A partial that has not rendered yet stands for itself, but will resolve to
     // whatever its slot holds once it does.
     if (partial.isPartial(resolved)) return resolved.isTransparent() && !resolved.slots;

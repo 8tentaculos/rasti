@@ -2343,6 +2343,19 @@ describe('Component', () => {
                 expect(clicks).to.be.equal(1);
             });
 
+            it('must stand on slotted content that interpolates a single root element', () => {
+                const Slotted = Component.create(({ props }) => props.renderChildren());
+                const Page = Component.create(({ html }) => html`
+                    <main><${Slotted}>${html`<section class="slotted"></section>`}</${Slotted}></main>
+                `);
+
+                const page = Page.mount({}, document.body);
+
+                expect(page.children[0].el).to.be.equal(document.querySelector('.slotted'));
+
+                page.destroy();
+            });
+
             it('must throw when the slotted content has more than one root', () => {
                 const Slotted = Component.create(({ props }) => props.renderChildren());
                 const Page = Component.create`<main><${Slotted}><p>a</p><p>b</p></${Slotted}></main>`;
