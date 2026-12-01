@@ -336,6 +336,23 @@ describe('Component', () => {
             expect(client.el.getAttribute('title')).to.be.equal('a\u00A0b');
         });
 
+        it('must serialize < and > in a dynamic value as the DOM does', () => {
+            const c = Component.create`<div id="test-node" title="${() => 'a <b> c'}"></div>`
+                .mount({}, document.body);
+            expect(c.toString()).to.contain('title="a &lt;b&gt; c"');
+            expect(c.el.outerHTML).to.contain('title="a &lt;b&gt; c"');
+            expect(c.el.getAttribute('title')).to.be.equal('a <b> c');
+        });
+
+        it('must keep a dynamic value from closing a noscript element', () => {
+            const Page = Component.create`<div><noscript><img alt="${({ props }) => props.alt}"></noscript></div>`;
+            const html = new Page({ alt : '</noscript><img src="x" onerror="alert(1)">' }).toString();
+            // With scripting enabled, the parser reads a noscript element's content as text
+            // up to `</noscript>`: written as is, the value would close it.
+            expect(html).to.not.contain('</noscript><img');
+            expect(html).to.contain('alt="&lt;/noscript&gt;&lt;img src=&quot;x&quot; onerror=&quot;alert(1)&quot;&gt;"');
+        });
+
         it('must keep a written &nbsp; reference in a source value as written', () => {
             const c = Component.create`<div id="test-node" title="a&nbsp;b"></div>`
                 .mount({}, document.body);
