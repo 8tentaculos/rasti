@@ -624,7 +624,7 @@ App.mount({ model }, document.body, true);
     <input onInput=${(ev) => this.props.handleChange(ev.target.value)} />
     ```
 
-9. **Interpolating inside a `textarea` or a `script`**: their content is text, not markup, so an interpolation there shows its markers as characters and the next update fails (development builds throw). Bind a textarea through `value`, which also works on a `select`.
+9. **Interpolating inside a `textarea` or a `script`**: their content is text, not markup, so an interpolation there shows its markers as characters and the next update fails (development builds throw). Bind a textarea through `value`, which also works on a `select` with fixed options; when its options change, mark the chosen one with `selected="${option === value}"` instead.
 
     ```js
     // ❌ <textarea>${this.state.text}</textarea>

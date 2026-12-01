@@ -146,6 +146,12 @@ An interpolation can't be part of an attribute name (`data-${x}="1"`), and an un
 <select value="${this.state.size}"><option>S</option><option>M</option></select>
 ```
 
+A `select`'s `value` is written before its options are updated, and only when it changes, so it suits a fixed set of options. When the options change, the new value may name one that is not rendered yet, and an unchanged value does not follow its option as the list is patched by position. Mark the chosen option with `selected` instead:
+
+```javascript
+<select>${options.map(option => html`<option selected="${option === size}">${option}</option>`)}</select>
+```
+
 The content of a `textarea` or a `script` is text, not markup, so it takes no interpolations: development builds throw when the template is parsed.
 
 ## Event handlers
