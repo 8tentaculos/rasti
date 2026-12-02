@@ -12,6 +12,14 @@ import isOmittedAttribute from './isOmittedAttribute.js';
 const VALID_ATTRIBUTE_NAME = /^[^\s"'>/=\u0000-\u001F\u007F-\u009F]+$/;
 
 /**
+ * Match a character that an attribute value may need escaped. Most values hold
+ * none, and are returned as they are.
+ * @type {RegExp}
+ * @private
+ */
+const ESCAPABLE_CHARACTER = /[&<>"\u00A0]/;
+
+/**
  * Escape an attribute value, following the HTML fragment serialization
  * algorithm ("escaping a string" in attribute mode): `&`, `<`, `>`, U+00A0 as
  * `&nbsp;` and the double quote, which the value is serialized inside of. A
@@ -29,6 +37,7 @@ const VALID_ATTRIBUTE_NAME = /^[^\s"'>/=\u0000-\u001F\u007F-\u009F]+$/;
  */
 const escapeAttributeValue = (value, isSource) => {
     let out = `${value}`;
+    if (!ESCAPABLE_CHARACTER.test(out)) return out;
     if (!isSource) out = out.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return out.replace(/\u00A0/g, '&nbsp;').replace(/"/g, '&quot;');
 };
