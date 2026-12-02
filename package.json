@@ -1,36 +1,73 @@
 {
     "name": "rasti",
-    "version": "4.2.1",
-    "description": "Modern MVC for building user interfaces",
+    "version": "5.0.0-alpha.7",
+    "description": "HTML-first, composable user interfaces",
     "type": "module",
-    "main": "lib/index.cjs",
-    "module": "es/index.js",
+    "main": "./dist/esm/index.js",
+    "module": "./dist/esm/index.js",
     "types": "types/index.d.ts",
+    "jsdelivr": "dist/rasti.umd.min.js",
+    "unpkg": "dist/rasti.umd.min.js",
     "exports": {
         ".": {
             "types": "./types/index.d.ts",
-            "import": "./es/index.js",
-            "require": "./lib/index.cjs",
-            "default": "./es/index.js"
+            "import": "./dist/esm/index.js",
+            "default": "./dist/esm/index.js"
         },
-        "./*": {
-            "types": "./types/*.d.ts",
-            "import": "./es/*.js",
-            "require": "./lib/*.cjs"
+        "./Emitter": {
+            "types": "./types/Emitter.d.ts",
+            "import": "./dist/esm/Emitter.js",
+            "default": "./dist/esm/Emitter.js"
         },
-        "./*.js": {
-            "types": "./types/*.d.ts",
-            "import": "./es/*.js",
-            "require": "./lib/*.cjs"
-        }
+        "./Emitter.js": {
+            "types": "./types/Emitter.d.ts",
+            "import": "./dist/esm/Emitter.js",
+            "default": "./dist/esm/Emitter.js"
+        },
+        "./Model": {
+            "types": "./types/Model.d.ts",
+            "import": "./dist/esm/Model.js",
+            "default": "./dist/esm/Model.js"
+        },
+        "./Model.js": {
+            "types": "./types/Model.d.ts",
+            "import": "./dist/esm/Model.js",
+            "default": "./dist/esm/Model.js"
+        },
+        "./View": {
+            "types": "./types/View.d.ts",
+            "import": "./dist/esm/View.js",
+            "default": "./dist/esm/View.js"
+        },
+        "./View.js": {
+            "types": "./types/View.d.ts",
+            "import": "./dist/esm/View.js",
+            "default": "./dist/esm/View.js"
+        },
+        "./Component": {
+            "types": "./types/Component.d.ts",
+            "import": "./dist/esm/Component.js",
+            "default": "./dist/esm/Component.js"
+        },
+        "./Component.js": {
+            "types": "./types/Component.d.ts",
+            "import": "./dist/esm/Component.js",
+            "default": "./dist/esm/Component.js"
+        },
+        "./package.json": "./package.json"
     },
+    "sideEffects": false,
     "files": [
         "dist",
-        "es",
-        "lib",
+        "skills",
         "src",
         "types"
     ],
+    "tsd": {
+        "compilerOptions": {
+            "module": "nodenext"
+        }
+    },
     "directories": {
         "example": "example",
         "test": "test",
@@ -43,7 +80,7 @@
         "posttest": "npm run lint && npm run test:types",
         "lint": "eslint src test",
         "build": "rollup -c",
-        "clean": "node -e \"const fs=require('fs');['lib','dist','es'].forEach(d=>fs.rmSync(d,{recursive:true,force:true}))\"",
+        "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
         "version": "node scripts/bump-cdn-links.js && node scripts/release-changelog.js",
         "docs:api": "jsdoc2md --module-index-format grouped --helper jsdoc2md/helper.cjs --partial jsdoc2md/header.hbs --partial jsdoc2md/sig-link.hbs --partial jsdoc2md/sig-link-html.hbs --partial jsdoc2md/sig-link-parent.hbs --partial jsdoc2md/link.hbs --files 'src/**/*.js' > docs/api.md"
     },
@@ -56,13 +93,21 @@
         "url": "https://github.com/8tentaculos/rasti/issues"
     },
     "keywords": [
+        "ui",
+        "component",
+        "html",
+        "tagged template",
+        "template literals",
+        "no build",
+        "buildless",
+        "dom",
+        "ssr",
+        "hydration",
+        "state",
+        "reactive",
         "mvc",
         "model",
         "view",
-        "component",
-        "emitter",
-        "ui",
-        "user interface",
         "backbone"
     ],
     "author": "Alberto Masuelli <alberto.masuelli@gmail.com> (https://github.com/8tentaculos)",
@@ -70,16 +115,16 @@
     "devDependencies": {
         "@eslint/js": "10.0.1",
         "@rollup/plugin-replace": "6.0.3",
-        "@rollup/plugin-terser": "1.0.0",
-        "chai": "6.2.2",
-        "eslint": "10.4.1",
-        "glob": "13.0.6",
-        "globals": "17.6.0",
+        "@rollup/plugin-terser": "1.0.2",
+        "chai": "6.3.0",
+        "eslint": "10.16.0",
+        "glob": "15.0.0",
+        "globals": "17.15.0",
         "jsdoc-to-markdown": "9.1.3",
-        "jsdom": "29.1.1",
+        "jsdom": "31.0.1",
         "jsdom-global": "3.0.2",
-        "mocha": "11.7.6",
-        "rollup": "4.61.0",
+        "mocha": "12.0.3",
+        "rollup": "4.69.2",
         "tsd": "0.33.0"
     }
 }

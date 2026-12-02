@@ -1,30 +1,31 @@
-import repeat from './repeat.js';
 import padStart from './padStart.js';
 
 /**
- * Converts an expression to its string representation for display.
+ * Converts an expression to its string representation for display. Only a function
+ * carries its source; any other value is the result of an expression whose source is
+ * lost, and stringifying it would render it if it is a partial or a component, so it
+ * prints as `${...}`.
  * @param {any} expr The expression to convert.
  * @return {string} String representation of the expression.
  * @private
  */
 function expressionToString(expr) {
-    if (typeof expr.toString === 'function') {
-        const source = expr.toString();
-        // Keep single line or show first line for multi-line.
-        return '${' + (source.includes('\n') ? source.split('\n')[0] + '...' : source) + '}';
-    }
-    return '${' + String(expr) + '}';
+    if (typeof expr !== 'function') return '${...}';
+    const source = expr.toString();
+    // Keep single line or show first line for multi-line.
+    return '${' + (source.includes('\n') ? source.split('\n')[0] + '...' : source) + '}';
 }
 
 /**
  * Formats the template source with line numbers and highlights the specific error expression.
  * @param {Object} source The original template source object with strings and expressions.
  * @param {any} errorExpression The expression that caused the error.
+ * @param {string} [label='Error here!'] The text of the pointer under the expression.
  * @return {string} Formatted template source.
  * @module
  * @private
  */
-export default function formatTemplateSource(source, errorExpression) {
+export default function formatTemplateSource(source, errorExpression, label = 'Error here!') {
     if (!source || !source.strings || !source.expressions || !errorExpression) return '';
 
     const { strings, expressions } = source;
@@ -91,7 +92,7 @@ export default function formatTemplateSource(source, errorExpression) {
         if (isErrorLine) {
             const markerPos = linePrefix.length + errorStartCol;
             const markerLen = expressionStr.length;
-            const pointerLine = repeat(' ', markerPos) + repeat('^', markerLen) + ' <-- Error here!';
+            const pointerLine = ' '.repeat(markerPos) + '^'.repeat(markerLen) + ` <-- ${label}`;
             formattedLines.push(pointerLine);
         }
     }
@@ -99,7 +100,7 @@ export default function formatTemplateSource(source, errorExpression) {
     // If error expression is multi-line, show full details.
     if (typeof errorExpression === 'function') {
         const fullSource = errorExpression.toString();
-        if (fullSource.match(/\n/)) {
+        if (fullSource.includes('\n')) {
             formattedLines.push('');
             formattedLines.push('     | Expression details:');
             fullSource.split('\n').forEach(line => {

@@ -1,5 +1,98 @@
 import Emitter from './Emitter.js';
+
 import getResult from './utils/getResult.js';
+import createDevelopmentWarningMessage from './utils/createDevelopmentWarningMessage.js';
+
+import __DEV__ from './utils/dev.js';
+
+/**
+ * The prototypes a class keeps for the sets of attributes its models hold, by class and
+ * then by that set. Two models of a class holding the same attributes take the same one.
+ * @type {WeakMap<Function, Map<string, object>>}
+ * @private
+ */
+const shapes = new WeakMap();
+
+/**
+ * The keys each of those prototypes already carries, so the accessors are generated for
+ * the first model of a shape and never again.
+ * @type {WeakMap<object, Set<string>>}
+ * @private
+ */
+const defined = new WeakMap();
+
+/**
+ * The most sets of attributes a class keeps a prototype for. Models whose keys come
+ * from data, such as one keyed by ids, may hold a different set each, and a prototype
+ * kept for every one of them would never be released.
+ * @type {number}
+ * @private
+ */
+const MAX_SHAPES = 256;
+
+/**
+ * The prototype a model takes: the one its class already gives it, with the accessors
+ * for this set of attributes on top. It goes between the model and its class rather
+ * than replacing anything, so methods, `instanceof` and `constructor` are untouched.
+ *
+ * One per class and set of attributes, which is what keeps each of them small — an
+ * engine stops treating a prototype as a fixed shape once it carries a few dozen
+ * properties, and the sharing is worth nothing after that. Once a class keeps
+ * `MAX_SHAPES` of them, a model holding a set it has none for takes one of its own,
+ * released with the model.
+ * @param {Model} model The model being constructed, still on its class's prototype.
+ * @param {Array<string>} keys The attribute names it holds.
+ * @return {object} The prototype to give the model.
+ * @private
+ */
+const shapeFor = (model, keys) => {
+    const Class = model.constructor;
+    let byShape = shapes.get(Class);
+    if (!byShape) shapes.set(Class, byShape = new Map());
+    // Joined on a character an attribute name cannot hold, so `{ 'a,b' : 1 }` and
+    // `{ a : 1, b : 1 }` are different shapes rather than the same one. The prefix is
+    // part of it: it names the properties, so changing it makes for a different shape.
+    const id = `${Class.attributePrefix}\u0000${keys.join('\u0000')}`;
+    let shape = byShape.get(id);
+
+    if (!shape) {
+        shape = Object.create(Object.getPrototypeOf(model));
+        defined.set(shape, new Set());
+        if (byShape.size < MAX_SHAPES) byShape.set(id, shape);
+    }
+
+    return shape;
+};
+
+/**
+ * Warn when an attribute's generated property would shadow a member the model already
+ * has: a method it inherits (`on`, `set`, `toJSON`) or a field the constructor wrote
+ * (`attributes`, `previous`). A method is gone for good — the generated property sits
+ * closer than it does, including for the ones the framework itself calls; a field wins
+ * instead, and the attribute is left with no property at all (see `defineAttribute`).
+ * `attributePrefix` is the way out of both, which is what it is for.
+ * Development only.
+ * @param {Model} model The model defining the property.
+ * @param {string} property The property name about to be defined.
+ * @private
+ */
+const warnShadowedMember = (model, property) => {
+    if (!(property in model)) return;
+    const name = model.constructor.name || 'Model';
+    // The suggestion subclasses `Model`, so a model of `Model` itself needs a name for it.
+    const subclass = name === 'Model' ? 'MyModel' : name;
+    console.warn(createDevelopmentWarningMessage(
+        `Attribute "${property}" shadows a member of ${name}\n` +
+        'The generated property is reached before the member it is named after, so\n' +
+        'whatever calls that member stops working.\n' +
+        '\n' +
+        'Rename the attribute, or prefix the generated properties:\n' +
+        '\n' +
+        `  class ${subclass} extends Model {\n` +
+        '      static attributePrefix = \'attr_\';\n' +
+        '  }'
+    ));
+};
 
 /**
  * - Orchestrates data and business logic.
@@ -116,8 +209,12 @@ export default class Model extends Emitter {
         this.attributes = Object.assign({}, getResult(this.defaults, this), this.parse.apply(this, arguments));
         // Object to store previous attributes when a change occurs.
         this.previous = {};
+        const keys = Object.keys(this.attributes);
+        // Take the prototype this class keeps for these attributes, so every model of
+        // the same shape reads them through the same properties.
+        Object.setPrototypeOf(this, shapeFor(this, keys));
         // Generate getters/setters for every attribute.
-        Object.keys(this.attributes).forEach(this.defineAttribute.bind(this));
+        keys.forEach(this.defineAttribute, this);
     }
 
     /**
@@ -142,7 +239,12 @@ export default class Model extends Emitter {
      * The property name uses `attributePrefix` + key (e.g., with prefix 'attr_', key 'name' becomes 'attr_name').
      * Called internally by the constructor for each key in `this.attributes`.
      * Override with an empty method if you don't want automatic getters/setters.
-     * 
+     *
+     * The accessors are generated once for each class and set of attributes, on a
+     * prototype shared by every model holding them, so they are inherited rather than
+     * own properties of the model. A class shares them for up to 256 sets; a model
+     * holding any other set gets a prototype of its own.
+     *
      * @param {string} key Attribute key from `this.attributes`
      * @example
      * // Custom prefix for all attributes
@@ -164,14 +266,28 @@ export default class Model extends Emitter {
      * }
      */
     defineAttribute(key) {
-        Object.defineProperty(
-            this,
-            `${this.constructor.attributePrefix}${key}`,
-            {
-                get : () => this.get(key),
-                set : (value) => { this.set(key, value); }
-            }
-        );
+        // The prototype the model took for its attributes (see `shapeFor`): the accessors
+        // go there, generated for the first model of a shape and shared by the rest.
+        const target = Object.getPrototypeOf(this);
+        const keys = defined.get(target);
+        if (keys.has(key)) return;
+        keys.add(key);
+
+        const property = `${this.constructor.attributePrefix}${key}`;
+
+        if (__DEV__) warnShadowedMember(this, property);
+        // A field the constructor wrote is not one an accessor can take over: from the
+        // prototype it would catch the next model's `this.attributes = ...` in its
+        // setter, which reads `this.attributes` back and never returns. The attribute
+        // keeps its place in `attributes` and is reached through `get` and `set`. The
+        // key is in the class's set either way, so the choice is made once, not per
+        // model.
+        if (Object.prototype.hasOwnProperty.call(this, property)) return;
+
+        Object.defineProperty(target, property, {
+            get() { return this.get(key); },
+            set(value) { this.set(key, value); }
+        });
     }
 
     /**
@@ -188,6 +304,11 @@ export default class Model extends Emitter {
      * Set one or more attributes into `this.attributes` and emit change events.
      * Supports two call signatures: `set(key, value, ...args)` or `set(object, ...args)`.
      * Additional arguments are passed to change event listeners, enabling custom behavior.
+     * 
+     * A `set` called from a `change:attribute` listener joins the `change` event of the
+     * `set` that triggered it: that event is emitted once, after every `change:attribute`,
+     * with all the attributes changed in between and the arguments of the first `set`.
+     * A `set` called from a `change` listener emits a `change` event of its own.
      * 
      * @param {string|object} key Attribute key (string) or object containing key-value pairs
      * @param {*} [value] Attribute value (when key is string)
@@ -222,40 +343,51 @@ export default class Model extends Emitter {
         // Calling a `set` inside a `change:attribute` or `change` event listener
         const changing = this._changing;
         this._changing = true;
-        // Store changed attributes.
-        const changed = {};
-        // Store previous attributes.
-        if (!changing) {
-            this.previous = Object.assign({}, this.attributes);
-        }
-        // Set attributes.
-        Object.keys(attrs).forEach(key => {
-            // Use equality to determine if value changed.
-            if (attrs[key] !== this.attributes[key]) {
-                changed[key] = attrs[key];
-                this.attributes[key] = attrs[key];
+        try {
+            // Store changed attributes.
+            const changed = {};
+            // Store previous attributes.
+            if (!changing) {
+                this.previous = Object.assign({}, this.attributes);
             }
-        });
-
-        const changedKeys = Object.keys(changed);
-        // Pending `change` event arguments.
-        if (changedKeys.length) this._pending = ['change', this, changed, ...args];
-        // Emit `change:attribute` events.
-        changedKeys.forEach(key => {
-            this.emit(`change:${key}`, this, attrs[key], ...args);
-        });
-        // Don't emit `change` event until the end of the nested 
-        // `set` calls inside `change:attribute` event listeners.
-        if (changing) return this;
-        // Emit `change` events, that might be nested.
-        while (this._pending) {
-            const pendingChange = this._pending;
-            this._pending = null;
-            this.emit.apply(this, pendingChange);
+            let hasChanged = false;
+            // Set attributes.
+            Object.keys(attrs).forEach(key => {
+                // Use equality to determine if value changed.
+                if (attrs[key] !== this.attributes[key]) {
+                    changed[key] = attrs[key];
+                    this.attributes[key] = attrs[key];
+                    hasChanged = true;
+                }
+            });
+            // Pending `change` event arguments. A `set` nested in a `change:attribute`
+            // listener joins the event still pending, which keeps the arguments of the
+            // `set` that started it.
+            if (hasChanged) {
+                if (this._pending) Object.assign(this._pending[2], changed);
+                else this._pending = ['change', this, changed, ...args];
+            }
+            // Emit `change:attribute` events.
+            for (const key in changed) {
+                this.emit(`change:${key}`, this, attrs[key], ...args);
+            }
+            // Don't emit `change` event until the end of the nested
+            // `set` calls inside `change:attribute` event listeners.
+            if (changing) return this;
+            // Emit `change` events, that might be nested.
+            while (this._pending) {
+                const pendingChange = this._pending;
+                this._pending = null;
+                this.emit.apply(this, pendingChange);
+            }
+        } finally {
+            // Reset flags once the outermost `set` is done, even when a listener throws,
+            // so the next `set` is not taken for a nested one and still emits `change`.
+            if (!changing) {
+                this._pending = null;
+                this._changing = false;
+            }
         }
-        // Reset flags.
-        this._pending = null;
-        this._changing = false;
 
         return this;
     }

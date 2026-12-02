@@ -3,13 +3,18 @@ import Emitter from './Emitter.js';
 /** Extracts the attribute type `A` from a Model subclass. */
 export type ModelAttrs<M> = M extends Model<infer A> ? A : never;
 
+/**
+ * The events of a model with attributes `A`. Their listeners are declared as methods and
+ * taken out by name, so they compare bivariantly, as methods do: a `Model<A>` stays
+ * assignable to a model of a wider `A`, such as `Model<Record<string, any>>`.
+ */
 export type ModelEvents<A> =
     & {
-        change: (model: Model<A>, changed: Partial<A>, ...args: any[]) => void;
+        change: { listener(model: Model<A>, changed: Partial<A>, ...args: any[]): void }['listener'];
         [event: string]: (...args: any[]) => void;
     }
     & {
-        [K in keyof A & string as `change:${K}`]: (model: Model<A>, value: A[K], ...args: any[]) => void;
+        [K in keyof A & string as `change:${K}`]: { listener(model: Model<A>, value: A[K], ...args: any[]): void }['listener'];
     };
 
 /**
@@ -90,6 +95,9 @@ declare class Model<A = any> extends Emitter<ModelEvents<A>> {
      *
      * Emits `change` (listeners receive `(model, changedAttributes, ...args)`) and
      * `change:<attribute>` (listeners receive `(model, newValue, ...args)`).
+     * A `set` called from a `change:<attribute>` listener joins the `change` event of
+     * the `set` that triggered it, with all the attributes changed in between and the
+     * arguments of the first `set`. One called from a `change` listener emits its own.
      *
      * @return This model instance for chaining.
      * @example

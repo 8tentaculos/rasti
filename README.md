@@ -1,43 +1,48 @@
 <p align="center">
     <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v4.2.1/docs/logo-dark.svg">
-        <img alt="Rasti.js" src="https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v4.2.1/docs/logo.svg" height="120">
+        <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.0-alpha.7/docs/logo-dark.svg">
+        <img alt="Rasti.js" src="https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.0-alpha.7/docs/logo.svg" height="120">
     </picture>
 </p>
 
 <p align="center">
-    <b>Modern MVC for building user interfaces</b>
+    <b>HTML-first, composable user interfaces</b>
 </p>
 
-**Rasti is a lightweight MVC library for building fast, reactive user interfaces.**  
-It provides declarative, composable **components** for building state-driven UIs.  
-Its low-level MVC core, inspired by **Backbone.js**’s architecture, provides **models**, **views** and **event emitters** as the fundamental building blocks.
+**Rasti is a library for building state-driven user interfaces from HTML-first components.**
+
+A component's template renders as **HTML first**. That markup is then **hydrated**, and from then on, when state changes, Rasti **patches only the regions that changed**.
+
+This has two consequences:
+
+- Parsing and DOM creation are delegated to the browser's own parser.
+- Server rendering, static builds and browser rendering all follow the same path.
+
+Underneath sits a small MVC core: a component is a **view**, **models** hold its state, and **event emitters** tie the two together.
 
 [![CI](https://github.com/8tentaculos/rasti/actions/workflows/ci.yml/badge.svg)](https://github.com/8tentaculos/rasti/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/rasti.svg)](https://www.npmjs.com/package/rasti)
-[![npm package minimized gzipped size](https://img.shields.io/bundlejs/size/rasti)](https://unpkg.com/rasti/dist/rasti.min.js)
+[![npm package minimized gzipped size](https://img.shields.io/bundlejs/size/rasti)](https://unpkg.com/rasti/dist/rasti.esm.min.js)
 [![npm downloads](https://img.shields.io/npm/dm/rasti.svg)](https://www.npmjs.com/package/rasti)
 [![jsDelivr hits (npm)](https://img.shields.io/jsdelivr/npm/hm/rasti)](https://www.jsdelivr.com/package/npm/rasti)
 [![license](https://img.shields.io/npm/l/rasti.svg)](https://github.com/8tentaculos/rasti/blob/master/LICENSE)
 
-## Key Features  
+## Key Features
 
-- **Declarative Components** 🌟  
-  Build dynamic UI components using intuitive template literals.  
-- **Event Delegation** 🎯  
-  Simplify event handling with built-in delegation.  
-- **Model-View Binding** 🔗  
-  Keep your UI and data in sync with ease.  
-- **Server-Side Rendering** 🌐  
-  Render as plain text for server-side use or static builds.  
-- **Lightweight and Fast** ⚡  
-  Minimal overhead with efficient rendering.  
-- **Legacy Compatibility** 🕰️  
-  Seamlessly integrates into existing **Backbone.js** legacy projects.  
-- **Standards-Based** 📐  
-  Built on modern web standards, no tooling required.  
-- **TypeScript Support** 🧩  
-  Ships with type definitions for strict typing of models, views, components, props, and events.  
+- **Template literals, components as tags**  
+  Templates are standard tagged template literals: no JSX, no compiler, no build step. A component is used inside another template as a tag, with props and children: `<${Link} href="${href}">${label}</${Link}>`. No registry, no custom elements.
+- **Handlers in the markup**  
+  Event handlers are written as attributes: `onClick=${() => this.increment()}`. They are delegated from the component's root element, so re-renders never bind listeners and an inline handler binds nothing.
+- **Updates in place**  
+  When state changes, Rasti re-evaluates the template and writes only the values that differ. The DOM is patched, not rebuilt, so focus, selection and input values persist.
+- **State in models, or anything that emits**  
+  `model`, `state` and `props` are Rasti models, and a component re-renders when they change. Anything else that emits `change` works too, such as a Backbone model or a store of your own.
+- **Real DOM, no wrapper**  
+  `render().el` is the element itself: no shadow DOM, no synthetic events, nothing between you and the node. Query it, style it, or hand it to another library.
+- **Server rendering and hydration**  
+  Rendering is just `toString`: a component drops into any HTML string, anywhere JavaScript runs — ``const html = `<body>${new App({ model })}</body>` `` — and picks up the served markup in the browser without recreating it.
+- **Typed**  
+  TypeScript declarations ship with the package, covering components, models and template interpolations.
 
 ## Getting Started
 
@@ -51,38 +56,49 @@ $ npm install rasti
 import { Model, Component } from 'rasti';
 ```
 
-### Using ES modules via CDN
+### Using native ES modules
 
-```javascript
-import { Model, Component } from 'https://esm.run/rasti';
-```
-
-### Using a UMD build via CDN
-
-Include **Rasti** directly in your HTML using a CDN. Available UMD builds:
-
-- [rasti.js](https://cdn.jsdelivr.net/npm/rasti/dist/rasti.js)
-- [rasti.min.js](https://cdn.jsdelivr.net/npm/rasti/dist/rasti.min.js)
+No bundler needed: an import map points `rasti` to the ES module build, so imports read the same as with npm.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/rasti"></script>
+<script type="importmap">
+    {
+        "imports": {
+            "rasti": "https://cdn.jsdelivr.net/npm/rasti/dist/rasti.esm.min.js"
+        }
+    }
+</script>
+
+<script type="module">
+    import { Model, Component } from 'rasti';
+</script>
 ```
 
-The UMD build exposes the `Rasti` global object:
+The import map can also point to a copy of the file served from your own site, or to `https://esm.run/rasti`. During development, use `rasti.esm.js` for development warnings and detailed error messages.
+
+### Using the UMD build
+
+For a classic `<script>` tag, the UMD build exposes the `Rasti` global object. It also loads as an AMD module, with RequireJS for example.
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/rasti/dist/rasti.umd.min.js"></script>
+```
 
 ```javascript
 const { Model, Component } = Rasti;
 ```
 
+The development build is `rasti.umd.js`.
+
 ### Create a `Component`
 
 ```javascript
 // Define a Timer component that displays the number of seconds from the model.
-const Timer = Component.create`
+const Timer = Component.create(({ model, html }) => html`
     <div>
-        Seconds: <span>${({ model }) => model.seconds}</span>
+        Seconds: <span>${model.seconds}</span>
     </div>
-`;
+`);
 
 // Create a model to store the seconds.
 const model = new Model({ seconds : 0 });
@@ -95,7 +111,7 @@ Timer.mount({ model }, document.body);
 setInterval(() => model.seconds++, 1000);
 ```
 
-[Try it on CodePen](https://codepen.io/8tentaculos/pen/gOQxaOE?editors=0010)
+[Try it on CodePen](https://codepen.io/editor/8tentaculos/pen/01a16f1f-f332-7489-aae3-1cc2a6671020?tab=script.js)
 
 ### Adding sub components
 
@@ -108,35 +124,37 @@ const routes = [
 ];
 
 // Create a Link component for navigation items.
-const Link = Component.create`
-    <a href="${({ props }) => props.href}">
-        ${({ props }) => props.renderChildren()}
+const Link = Component.create(({ props, html }) => html`
+    <a href="${props.href}">
+        ${props.renderChildren()}
     </a>
-`;
+`);
 
 // Create a Navigation component that renders Link components for each route.
 // `html` builds a partial: a sub-template for lists and conditional blocks.
-const Navigation = Component.create`
+const Navigation = Component.create(({ props, html }) => html`
     <nav>
-        ${({ props, html }) => props.routes.map(
-            ({ label, href }) => html`<${Link} href="${href}">${label}</${Link}>`
-        )}
+        ${props.routes.map(({ label, href }) => html`<${Link} key="${href}" href="${href}">${label}</${Link}>`)}
     </nav>
-`;
+`);
 
 // Create a Main component that includes the Navigation and displays the current route's label as the title.
-const Main = Component.create`
-    <main>
-        <${Navigation} routes="${({ props }) => props.routes}" />
-        <section>
-            <h1>
-                ${({ model, props }) => props.routes.find(
-                    ({ href }) => href === (model.location || '#')
-                ).label}
-            </h1>
-        </section>
-    </main>
-`;
+class Main extends Component {
+    template() {
+        return this.html`
+            <main>
+                <${Navigation} routes="${this.props.routes}" />
+                <section>
+                    <h1>${this.currentRoute().label}</h1>
+                </section>
+            </main>
+        `;
+    }
+
+    currentRoute() {
+        return this.props.routes.find(({ href }) => href === (this.model.location || '#'));
+    }
+}
 
 // Initialize a model to store the current location.
 const model = new Model({ location : document.location.hash });
@@ -148,42 +166,49 @@ window.addEventListener('popstate', () => model.location = document.location.has
 Main.mount({ routes, model }, document.body);
 ```
 
-[Try it on CodePen](https://codepen.io/8tentaculos/pen/dyBMNbq?editors=0010)
+[Try it on CodePen](https://codepen.io/editor/8tentaculos/pen/01a16f20-4f32-7120-be31-f46697ad6d6c?tab=script.js)
 
-### Adding event listeners
+### Handling events and state
 
 ```javascript
-// Create a model to store the counter value.
-const model = new Model({ count : 0 });
+// Create a Filter component that keeps its query in internal state.
+class Filter extends Component {
+    onCreate() {
+        // Initialize the component's state.
+        this.state = new Model({ query : '' });
+    }
 
-// Create a Counter component with increment and decrement buttons.
-const Counter = Component.create`
-    <div>
-        <div>Counter: ${({ model }) => model.count}</div>
-        <button onClick=${function() { this.model.count++; }}>Increment</button>
-        <button onClick=${function() { this.model.count--; }}>Decrement</button>
-    </div>
-`;
+    template() {
+        return this.html`
+            <div>
+                <input placeholder="Filter…" onInput=${(ev) => this.search(ev.target.value)} />
+                <ul>${this.matches().map((item) => this.html`<li>${item}</li>`)}</ul>
+            </div>
+        `;
+    }
 
-// Mount the Counter component to the body and pass the model as an option.
-Counter.mount({ model }, document.body);
+    search(query) {
+        this.state.query = query;
+    }
 
-// Event listeners are bound to 'this' and use delegation from the root element.
-// When buttons are clicked, only the text node gets updated, not the entire component.
+    matches() {
+        const query = this.state.query.toLowerCase();
+        return this.props.items.filter((item) => item.toLowerCase().includes(query));
+    }
+}
+
+// Mount the Filter component to the body and pass the items as a prop.
+Filter.mount({ items : ['Model', 'View', 'Component', 'Emitter'] }, document.body);
+
+// Event listeners are delegated from the component's root element.
+// The DOM is patched, not rebuilt: the input keeps its focus and value while the list updates.
 ```
 
-[Try it on CodePen](https://codepen.io/8tentaculos/pen/XJXVQOR?editors=0010)
+[Try it on CodePen](https://codepen.io/editor/8tentaculos/pen/01a16f20-8f88-7131-b1d4-d3a57b1c008a?tab=script.js)
 
-## Why Choose **Rasti**?  
+### Writing components
 
-**Rasti** is built for developers who want a simple yet powerful way to create UI components without the complexity of heavy frameworks. Whether you're building a high-performance dashboard, or embedding a lightweight widget, **Rasti** lets you:  
-
-- **Skip the Setup**  
-  No installations, no build tools—just load it and start coding.  
-- **Lightweight and Efficient**  
-  Minimal footprint with optimized performance, ensuring smooth updates.  
-- **Just the Right Abstraction**  
-  Keeps you close to the DOM with no over-engineering. Fully hackable — if you're curious about how something works, just check the source code.  
+A component renders from its **`template()` method**, which returns a **partial** built with `html` (an alias of `partial`). For short presentational components like `Timer`, `Link` and `Navigation`, pass `Component.create` a template function: it becomes `template()` and receives the component as its argument. When the component has methods or state, as `Main` and `Filter` do, write a subclass that defines `template()` next to them. `create` also takes a tagged template, the main form up to Rasti 4: its interpolations are defined once, with the declaration, so dynamic values have to be functions, which pays off in a few specific cases. The three forms, how they differ and when to use each are in [Writing components](/docs/components.md).
 
 ## Scaffolding a New Project
 
@@ -215,242 +240,17 @@ To see how **Rasti**'s API and architecture come together in a small app, explor
 
 To scaffold a real-world project, use [`create-rasti`](#scaffolding-a-new-project).
 
-## API Documentation
+## Documentation
 
-For detailed information on how to use **Rasti**, refer to the [API documentation](/docs/api.md).
+- [Writing components](/docs/components.md) — the three forms and which to use, interpolations, containers and the root partial.
+- [TypeScript](/docs/typescript.md) — typing components, models and template interpolations.
+- [API documentation](/docs/api.md) — every Rasti class, method and option.
+- [Architecture overview](/docs/architecture.md) — how the pieces fit together: components, the render engine, recycling and SSR.
+- [Agent skill](/skills/rasti/SKILL.md) — the API, patterns and best practices for coding agents. Install it with `npx skills add 8tentaculos/rasti`, or copy `node_modules/rasti/skills/rasti` into your agent's skills folder.
 
 ## TypeScript
 
-**Rasti** ships with TypeScript declarations out of the box. The types are bundled in the package and resolved automatically.
-
-### Components
-
-Pass generics explicitly to type the resulting class:
-
-```ts
-const Header = Component.create<{ handleAddTodo: (title: string) => void }>`
-    <header>...</header>
-`;
-
-new Header({ handleAddTodo: (t) => console.log(t) }); // ✅
-
-// With a typed model:
-const App = Component.create<{}, any, AppModel>`<main>...</main>`;
-App.mount({ model: new AppModel() }, document.body);
-```
-
-Without generics, `Component.create` stays permissive (parity with JS):
-
-```ts
-const Plain = Component.create`<div></div>`;
-new Plain({ anything: 'goes' }); // ✅
-```
-
-When a component is used with inner content (`<${Card}>...</${Card}>`), rasti injects a `renderChildren` function into its props at runtime. Declare it in `P` to use it:
-
-```ts
-interface CardProps { title: string; renderChildren?: () => any; }
-type CardComponent = Component<CardProps>;
-
-const Card = Component.create<CardProps>`
-    <div class="card">
-        <h2>${({ props }: CardComponent) => props.title}</h2>
-        ${({ props }: CardComponent) => props.renderChildren?.()}
-    </div>
-`;
-```
-
-The interpolations are typed by annotating their parameter with the component type (see [Typing template interpolations](#typing-template-interpolations)).
-
-`Component.extend` adds the object members to the instance type. Inside its methods, `this` is the extended component, and lifecycle overrides get their parameters typed automatically:
-
-```ts
-const Counter = Component.create<{ initial: number }>`<div>...</div>`.extend({
-    onCreate() {
-        this.state = new Model({ count: this.props.initial }); // `this` is typed
-    },
-    onChange(model, changed) { // parameters typed automatically
-        if ('count' in changed) this.render();
-    },
-    increment() { this.state.count++; },
-});
-
-Counter.mount({ initial: 0 }, document.body).increment(); // ✅ increment is typed
-```
-
-To read attributes off a typed `state` (or `model`) directly, define it as a named `Model` subclass with declaration merging and pass it as the `S` (or `M`) generic — then there are no casts anywhere:
-
-```ts
-class ScoreState extends Model<{ points: number }> {}
-interface ScoreState { points: number } // exposes this.points
-
-class Scoreboard extends Component<{}, ScoreState> {
-    onCreate() {
-        this.state = new ScoreState({ points: 0 });
-        this.state.points++; // ✅ typed, no cast
-    }
-}
-```
-
-### Models
-
-Type the attributes with `Model<YourAttrs>`. Use **declaration merging** to surface the auto-generated getters/setters as instance properties:
-
-```ts
-import { Model } from 'rasti';
-
-interface TodoAttrs { title: string; completed: boolean; }
-
-class Todo extends Model<TodoAttrs> {
-    preinitialize() {
-        this.defaults = { title: '', completed: false };
-    }
-    toggle() { this.completed = !this.completed; }
-}
-interface Todo extends TodoAttrs {} // Exposes this.title, this.completed
-
-const t = new Todo({ title: 'x' });
-t.title.toUpperCase(); // ✅
-t.on('change:completed', (m, value) => value && /* boolean */ console.log('done'));
-```
-
-### Helper types
-
-```ts
-import {
-    EventHandler,
-    RenderExpression,
-    ModelAttrs,
-    ComponentProps,
-    ComponentState,
-    ComponentModel,
-} from 'rasti';
-
-// `Counter` (defined above with Component.create) is a *value*. To use the name in
-// type position, alias it once — now `Counter` is both a value and a type:
-type Counter = InstanceType<typeof Counter>;
-
-// Typed event handler with `this` bound to the component
-const onClick: EventHandler<Counter, MouseEvent> = function(ev) {
-    this.props.initial;
-};
-
-// Typed render expression (`(component) => any`)
-const renderLabel: RenderExpression<Counter> = ({ props }) => props.initial;
-
-// Extract types from existing classes
-type A = ModelAttrs<Todo>;        // Todo extends Model → already a type, no alias
-type P = ComponentProps<Counter>; // pass the instance; `ComponentProps<typeof Counter>` is `never`
-type S = ComponentState<Counter>;
-```
-
-> Components made with `Component.create` are **values**, not types. To use one as a type outside its own template — as with `Counter` above — add `type X = InstanceType<typeof X>` next to the definition, or write `InstanceType<typeof X>` inline. Inside its own template, use `Component<P, S, M>` instead (see [Typing template interpolations](#typing-template-interpolations)). A `Model` subclass needs no alias, since `class` already declares both a value and a type.
-
-### Typing template interpolations
-
-Functions inside a template are `any` — rasti can't infer them from the surrounding string. How to type one depends on what rasti calls it with, and that depends on where it sits in the template.
-
-> Under `strict` / `noImplicitAny`, an untyped interpolation callback is an error (TS7031/TS7006), not a silent `any`. In non-strict mode typing is opt-in.
-
-| Interpolation | Called with | Type it with |
-|---|---|---|
-| Content `${fn}` or quoted attr `attr="${fn}"` | The component, as its argument and as `this` | An arrow annotated with the component type: `({ props }: C) => …` |
-| Unquoted `onX=${fn}` | `(event, component, matched)`, with `this` the component | `satisfies EventHandler<C, E>` |
-| Function passed to a child (`handler=${fn}`) | Whatever the child calls it with | `satisfies ChildProps['handler']` |
-
-The component type `C` is `Component<P, S, M>` with the same generics passed to `create`, aliased next to the component. It is not a copy: it is the exact type of the component's instances.
-
-```ts
-interface ToggleProps { label: string; }
-class ToggleState extends Model<{ active: boolean }> {}
-interface ToggleState { active: boolean; }
-type ToggleComponent = Component<ToggleProps, ToggleState>;
-
-const Toggle = Component.create<ToggleProps, ToggleState>`
-    <button onClick=${(function() { this.state!.active = !this.state!.active; }) satisfies EventHandler<ToggleComponent, MouseEvent>}>
-        ${({ props, state }: ToggleComponent) => `${props.label}: ${state!.active ? 'on' : 'off'}`}
-    </button>
-`.extend({
-    onCreate() { this.state = new ToggleState({ active: false }); }
-});
-```
-
-Inside its own template, a component can't use `InstanceType<typeof Toggle>`: the type of `Toggle` depends on the template itself, so TypeScript reports a circular reference (TS7022).
-
-**Content and quoted attributes** receive the component as their argument, so annotating the parameter types everything they read. A `function` that reads `this` instead needs `satisfies RenderExpression<C>`, which types `this` as well:
-
-```ts
-${(function() { return this.props.label; }) satisfies RenderExpression<ToggleComponent>}
-```
-
-**Unquoted handlers** receive the event first, not the component. An annotated parameter still compiles there, since the template's expressions are `any`, and fails at runtime. `satisfies` checks the function against what rasti passes it:
-
-```ts
-// Compiles, but the argument is the MouseEvent: `props` is undefined at runtime.
-onClick=${({ props }: ToggleComponent) => console.log(props.label)}
-
-// Rejected (TS2339): `props` does not exist on `MouseEvent`.
-onClick=${(({ props }) => console.log(props.label)) satisfies EventHandler<ToggleComponent, MouseEvent>}
-```
-
-#### Templates that call the component's own methods
-
-When the template calls the component's own methods, as in `(self) => self.renderItems()`, `Component<P, S, M>` doesn't have them. Declare them in a class and call `create` on it. The new component extends that class, so the class is the type to use:
-
-```ts
-interface ListProps { items: string[]; handleSelect: (item: string) => void; }
-
-class ListBase extends Component<ListProps> {
-    renderItems() {
-        return this.props.items.map((item) => this.html`<li>${item}</li>`);
-    }
-    select(ev: MouseEvent) {
-        const li = (ev.target as HTMLElement).closest('li');
-        if (li) this.props.handleSelect(li.textContent!);
-    }
-}
-
-const List = ListBase.create`
-    <ul onClick=${(function(ev) { this.select(ev); }) satisfies EventHandler<ListBase, MouseEvent>}>
-        ${(self: ListBase) => self.renderItems()}
-    </ul>
-`;
-
-List.mount({ items: ['a', 'b'], handleSelect: (item) => console.log(item) }, document.body);
-```
-
-#### Functions passed to a child
-
-For a function passed to a child, neither helper fits — its type comes from the child's prop. Type it against that prop's declared type (rasti can't connect the attribute to the child, since both live inside the template string):
-
-```ts
-// where the child was created with Component.create<ToggleAllProps>`...`
-handleChange=${((checked) => model.toggleAll(checked)) satisfies ToggleAllProps['handleChange']}
-```
-
-A quoted value is the result of a function the parent runs, so what reaches the child is what that function returns. Annotate its return type with the child's prop: that checks the value, and it types the parameters of a callback returned by a thunk, which would otherwise be an implicit `any` (TS7006):
-
-```ts
-// where the child was created with Component.create<HeaderProps>`...`
-handleAddTodo="${({ model }: AppComponent): HeaderProps['handleAddTodo'] => (title) => model!.addTodo(title)}"
-```
-
-`satisfies` on the returned callback does the same, `({ model }: AppComponent) => ((title) => model!.addTodo(title)) satisfies HeaderProps['handleAddTodo']`; the return type keeps the whole contract in the signature.
-
-### Known limitations
-
-- **Template interpolation callbacks are `any`**. Functions in ``Component.create`...` `` templates can't be inferred from the surrounding string — type them by where they sit in the template (see [Typing template interpolations](#typing-template-interpolations)).
-- **A component can't name its own type in its template**. `InstanceType<typeof X>` is circular there (TS7022). Use `Component<P, S, M>` (see [Typing template interpolations](#typing-template-interpolations)), or the class `create` is called on when the template calls its methods (see [Templates that call the component's own methods](#templates-that-call-the-components-own-methods)).
-- **`Model<A>` instance keys require declaration merging**. TypeScript can't add `A`'s keys to a `class extends Model<A>` automatically — see the `interface Todo extends TodoAttrs {}` pattern above.
-- **`this.$()` can return `null`**. It mirrors `querySelector`, so handle the empty case (`?.`) and pass a type argument to narrow the element: `this.$<HTMLInputElement>('input.edit')?.focus()`. `this.$$()` returns a `NodeListOf<HTMLElement>` (also narrowable).
-- **`this.model` / `this.state` are optional**. Both are `undefined` unless provided, so guard (`this.model?.foo`) or assert (`this.model!`) when you know one was passed. Both accept a Rasti `Model` or a model from another library (e.g. Backbone); Components subscribe to `change` events automatically when the object exposes `on`/`off`.
-- **`state` / `model` are raw generics, `props` is not**. `this.props` is *always* a `Model` built by rasti, so it's typed `Model<P> & P` (direct access to `P`'s keys). But `state` and `model` can be anything you provide — a Rasti `Model`, a Backbone model, a store, or a plain object — so they stay the raw generic. To read a typed `Model` state/model directly, define it as a named subclass with declaration merging and pass it as the `S`/`M` generic (see the `Scoreboard` example above) — no casts needed.
-- **Weak-type error on narrow props**. If a component's `P` has no required keys and you pass only options not declared in it, TypeScript reports *"has no properties in common"* (weak-type check). Fix: declare those options in `P` — non-reserved options become props at runtime.
-- **Instance fields set in `.extend` hooks need predeclaration**. `.extend` infers the instance type from the object's members only, so a field first assigned in `onCreate` (`this.router = ...`) isn't known. Predeclare it in the object: `router: null as unknown as Router`. For components with many instance fields, a class is usually cleaner than `.extend`: `declare router: Router` in the class body, assigned in `onCreate`, and `create` called on the class (see [Templates that call the component's own methods](#templates-that-call-the-components-own-methods)).
-
-## Working with LLMs
-
-For those working with LLMs, there is an [AI Agents reference guide](/docs/AGENTS.md) that provides API patterns, lifecycle methods, and best practices, optimized for LLM context. You can share this guide with AI assistants to help them understand **Rasti**'s architecture and component APIs.
+**Rasti** ships with TypeScript declarations out of the box. The types are bundled in the package and resolved automatically. How to type components, models and template interpolations is in the [TypeScript guide](/docs/typescript.md).
 
 ## Changelog
 

@@ -92,6 +92,23 @@ describe('Emitter', () => {
             expect(count).to.be.equal(1);
         });
 
+        it('must emit once when the listener throws or emits the same event', () => {
+            const e = new Emitter();
+            let thrown = 0;
+            let emitted = 0;
+
+            e.once('throw', () => { thrown++; throw new Error('listener'); });
+            e.once('emit', () => { emitted++; e.emit('emit'); });
+
+            expect(() => e.emit('throw')).to.throw('listener');
+            e.emit('throw');
+            e.emit('emit');
+
+            expect(thrown).to.be.equal(1);
+            expect(emitted).to.be.equal(1);
+            expect(e.listeners).to.not.exist;
+        });
+
         it('must return a function to remove listener', () => {
             const e = new Emitter();
             let count = 0;
@@ -256,6 +273,24 @@ describe('Emitter', () => {
             expect(count).to.equal(1);
 
             // listeningTo should be cleaned up.
+            expect(e1.listeningTo).to.not.exist;
+        });
+
+        it('must listen once with listenToOnce when the listener throws or emits the same event', () => {
+            const e1 = new Emitter();
+            const e2 = new Emitter();
+            let thrown = 0;
+            let emitted = 0;
+
+            e1.listenToOnce(e2, 'throw', () => { thrown++; throw new Error('listener'); });
+            e1.listenToOnce(e2, 'emit', () => { emitted++; e2.emit('emit'); });
+
+            expect(() => e2.emit('throw')).to.throw('listener');
+            e2.emit('throw');
+            e2.emit('emit');
+
+            expect(thrown).to.equal(1);
+            expect(emitted).to.equal(1);
             expect(e1.listeningTo).to.not.exist;
         });
 

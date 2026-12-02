@@ -1,4 +1,4 @@
-import { expectType, expectError } from 'tsd';
+import { expectType, expectError, expectAssignable } from 'tsd';
 import {
     Emitter,
     Model,
@@ -12,6 +12,7 @@ import {
     ComponentModel,
     ComponentPartial,
     Resolvable,
+    InjectionKey,
 } from '../types/index.js';
 
 /*
@@ -89,6 +90,11 @@ const u2 = new Model<UserAttrs>({ name: 'x', age: 0 });
 u.listenTo(u2, 'change', (m, changed) => expectType<Partial<UserAttrs>>(changed));
 u.listenTo(u2, 'change:name', (m, value) => expectType<string>(value));
 u.stopListening(u2, 'change');
+
+// A model is assignable to a model of wider attributes, so code written for any model
+// takes a typed one
+expectAssignable<Model>(u);
+expectAssignable<Model<Record<string, any>>>(u);
 
 // `defaults` takes an object or a function, on the prototype or in `preinitialize`
 class WithObjectDefaults extends Model<UserAttrs> {
@@ -263,11 +269,17 @@ new Counter({ initial: 5, label: 'hello', tag: 'span', onDestroy: () => {} });
 expectError(new Counter({ initial: 'not-a-number', label: 'x' }));
 
 // `key` is merged from options onto the instance
-expectType<string | undefined>(new Counter({ initial: 1, label: 'x', key: 'k' }).key);
+expectType<string | number | undefined>(new Counter({ initial: 1, label: 'x', key: 'k' }).key);
 
 // The exported name is also the instance type, as it is for a view or a model
 const counterInstance: Component<CounterProps, CounterState> = new Counter({ initial: 1, label: 'x' });
 expectType<number>(counterInstance.props.initial);
+
+// A typed component is a `Component`, so code written for any component takes it. Its class
+// is a `typeof Component<any>`: `typeof Component` would also accept any options
+expectAssignable<Component>(counterInstance);
+expectAssignable<typeof Component<any>>(Counter);
+expectError<typeof Component>(Counter);
 
 /*
  * Component.create<P, S, M>
@@ -322,6 +334,39 @@ expectType<ComponentPartial>(counterExt.html`<div></div>`);
 expectType<number>(counterExt.props.initial);
 expectError(new CounterExt({ initial: 'not-a-number', label: 'x' }));
 
+// So is `createProps`, which builds the props model rather than being a lifecycle hook
+Counter.extend({ createProps(props) { expectType<object>(props); return new Model(props); } });
+
+// And `template`, whose result is checked as it is through `create`
+Counter.extend({ template() { return this.html`<div>${this.props.label}</div>`; } });
+Counter.extend({ template() { return new Counter({ initial: 1, label: 'x' }); } });
+expectError(Counter.extend({ template() { return 42; } }));
+
+// `template` receives the component as its argument, also through `extend`: typed as the
+// parent's instance, while the members the object adds are on `this`
+Counter.extend({
+    title() { return this.props.label; },
+    template({ html, props }) {
+        expectType<string>(props.label);
+        expectType<string>(this.title());
+        return html`<div></div>`;
+    },
+});
+class DestructuringTemplate extends Component<{ title: string }> {
+    template({ html, props }: this) { return html`<h1>${props.title}</h1>`; }
+}
+void DestructuringTemplate;
+
+// The `template` option is typed like the method: the component as `this` and as argument
+new Component({ template: ({ html }) => html`<div></div>` });
+new Component({ template() { return this.html`<div></div>`; } });
+expectError(new Component({ template: () => '<div></div>' }));
+
+// A key is a string or a number
+Counter.mount({ key: 1, initial: 1, label: 'x' });
+Counter.mount({ key: 'a', initial: 1, label: 'x' });
+expectError(Counter.mount({ key: {}, initial: 1, label: 'x' }));
+
 // mount() on an extended class returns the extended instance
 const mountedExt = CounterExt.mount({ initial: 1, label: 'x' });
 expectType<string>(mountedExt.extra());
@@ -334,6 +379,94 @@ const CounterExt2 = CounterExt.extend((proto) => ({
     },
 }));
 new CounterExt2({ initial: 1, label: 'x' }).another();
+
+// `template()` returns a partial or a component instance (container) by default
+expectAssignable<ComponentPartial | InstanceType<typeof Component>>(
+    new Counter({ initial: 1, label: 'x' }).template(),
+);
+
+// `create` function form: returns a partial or a component instance (container)
+const FnContainer = Component.create(() => Card.mount({ title: 'x' }));
+new FnContainer();
+
+// `create` function form: `this` and the argument are the component, typed by the
+// arguments passed to `create`, or by the subclass `create` is called on
+const FnTimer = Component.create<{ seconds: number }>(function() {
+    expectType<number>(this.props.seconds);
+    return this.partial`<div>${this.props.seconds}</div>`;
+});
+expectError(new FnTimer({ seconds: 'not-a-number' }));
+Component.create<{ seconds: number }>(({ props, partial }) => {
+    expectType<number>(props.seconds);
+    return partial`<div>${props.seconds}</div>`;
+});
+Component.create<{ seconds: number }>(function() {
+    // @ts-expect-error `seconds` is a number
+    this.props.seconds.toUpperCase();
+    return this.partial`<div></div>`;
+});
+
+// `create` function form without type arguments: the component has the default ones,
+// as permissive as the tagged form
+const FnPlain = Component.create(({ props, state, model, html }) => {
+    expectType<any>(props.anything);
+    expectType<any>(state);
+    expectType<any>(model);
+    return html`<div>${model.seconds}</div>`;
+});
+new FnPlain({ anything: 'goes' });
+Component.create(function() {
+    expectType<any>(this.model);
+    return this.html`<div></div>`;
+});
+
+// Likewise on a class extended from `Component` without type arguments, which keeps the
+// members `extend` added
+const FnPlainExt = Component.create(({ html }) => html`<div></div>`).extend({
+    helper(): number { return 1; },
+});
+FnPlainExt.create(({ helper, props, model, html }) => {
+    expectType<number>(helper());
+    expectType<any>(props.anything);
+    expectType<any>(model);
+    return html`<div></div>`;
+});
+
+// On a subclass that adds no members, the function form keeps the subclass's type arguments
+class NarrowBase extends Component<{ id: string }> {}
+NarrowBase.create(({ props, html }) => {
+    expectType<string>(props.id);
+    // @ts-expect-error not a prop of `NarrowBase`
+    props.other;
+    return html`<div></div>`;
+});
+
+// Subclass form: `template()` is defined as a method, alongside typed fields and helpers
+class Panel extends Component<CounterProps, CounterState> {
+    timer: number | null = null;
+
+    template() {
+        return this.partial`<section>${this.props.label}${this.renderRows()}</section>`;
+    }
+
+    renderRows() {
+        return this.partial`<ul>${this.props.initial}</ul>`;
+    }
+}
+const panel = new Panel({ initial: 1, label: 'x' });
+expectType<number>(panel.props.initial);
+expectType<number | null>(panel.timer);
+expectType<ComponentPartial>(panel.renderRows());
+expectType<Panel>(Panel.mount({ initial: 1, label: 'x' }));
+expectError(new Panel({ initial: 'not-a-number', label: 'x' }));
+
+// Subclass form as a container: `template()` returns a child component
+class CardContainer extends Component {
+    template() {
+        return Card.mount({ title: 'x' });
+    }
+}
+new CardContainer();
 
 // create().extend() — the common pattern from the examples
 const HeaderExt = Component.create<HeaderProps>`<header></header>`.extend({
@@ -357,6 +490,10 @@ const CounterView = CounterBase.create`
 const counterView = CounterView.mount({ initial: 1, label: 'x' });
 expectType<ComponentPartial>(counterView.renderLabel());
 expectError(CounterView.mount({ initial: 'not-a-number', label: 'x' }));
+const CounterFn = CounterBase.create(function() {
+    return this.partial`<div onClick=${() => this.increment()}>${this.renderLabel()}</div>`;
+});
+expectType<ComponentPartial>(CounterFn.mount({ initial: 1, label: 'x' }).renderLabel());
 
 // Type arguments belong to `Component.create`. On a subclass the call is rejected:
 // declare the props on the class and call `create` with none.
@@ -394,12 +531,12 @@ class WithSuperEvents extends Component<CounterProps> {
 new WithSuperEvents({ initial: 1, label: 'x' });
 
 // As on a view, a method in the class body does not compile (TS2425)
-class WithEvents extends Component<CounterProps> {
+class WithOwnEvents extends Component<CounterProps> {
     // @ts-expect-error
     events() { return { 'click .ok': 'onOk' }; }
     onOk() {}
 }
-new WithEvents({ initial: 1, label: 'x' });
+new WithOwnEvents({ initial: 1, label: 'x' });
 
 // `extend` takes either form, since its members are added to the instance type
 Component.extend({ events() { return { 'click .ok': 'onOk' }; }, onOk() {} });
@@ -435,16 +572,54 @@ new Counter({
     tag() { return this.state ? 'section' : 'div'; },
 });
 
-// `template` is internal on a component: it holds the parsed structure, not a function
-expectType<any>(new WithEvents({ initial: 1, label: 'x' }).template);
+/*
+ * Context: parent, provide, inject and InjectionKey
+ */
+type FormControlValues = { id: string | null; invalid: boolean };
+const FormControl: InjectionKey<FormControlValues> = Symbol('formControl');
 
-// The instance holds that structure because `ensureElement` writes it, so a getter is
-// rejected (TS2611)
-class GetterTemplate extends Component<CounterProps> {
-    // @ts-expect-error
-    get template() { return () => 'x'; }
+// `parent` is the adopting view, `null` at the root
+expectType<View | null>(new Component().parent);
+expectType<View | null>(v.parent);
+
+// `provide` returns the values of each context by key, or `null`
+class ProvidingField extends Component<{ controlId: string; error?: string }> {
+    provide() {
+        return { [FormControl]: { id: this.props.controlId, invalid: !!this.props.error } };
+    }
 }
-new GetterTemplate({ initial: 1, label: 'x' });
+expectAssignable<{ [key: string | symbol]: object } | null>(new ProvidingField({ controlId: 'a' }).provide());
+class NotProviding extends Component {
+    // @ts-expect-error
+    provide() { return 'theme'; }
+}
+void NotProviding;
+
+// Through `extend` it is contextually typed, like `createProps`
+Component.create`<div></div>`.extend({ provide() { return { [FormControl]: { id: 'a', invalid: false } }; } });
+Component.create`<div></div>`.extend({ provide() { return null; } });
+
+// `inject` with an `InjectionKey` returns the provider's model, typed by the key, with
+// its values possibly absent: without a provider it is an empty model
+const consumer = new Component();
+const control = consumer.inject(FormControl);
+expectType<Model<FormControlValues> & Partial<FormControlValues>>(control);
+expectType<string | null | undefined>(control.id);
+expectType<FormControlValues>(control.attributes);
+// @ts-expect-error
+void control.idd;
+
+// A plain symbol or a string key is permissive
+expectType<any>(consumer.inject(Symbol('theme')).color);
+expectType<any>(consumer.inject('theme').color);
+expectAssignable<Model>(consumer.inject('theme'));
+// @ts-expect-error
+consumer.inject(1);
+
+// Templates destructure it from the component
+const renderControlId: RenderExpression<Component> = ({ props, inject }) => props.id || inject(FormControl).id;
+void renderControlId;
+Component.create`<input id="${({ inject }: Component) => inject(FormControl).id}">`;
 
 /*
  * Helper types: EventHandler, RenderExpression, ModelAttrs, ComponentProps, ComponentState, ComponentModel

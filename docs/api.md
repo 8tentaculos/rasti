@@ -2,8 +2,12 @@
 
 * [Component](#module_component) ⇐ <code>View</code>
     * _instance_
+        * [.createProps(props)](#module_component__createprops) ⇒ <code>Model</code>
+        * [.provide()](#module_component__provide) ⇒ <code>object</code> \| <code>null</code>
+        * [.inject(key)](#module_component__inject) ⇒ <code>Model</code>
         * [.subscribe(model, [type], [listener])](#module_component__subscribe) ⇒ <code>Component</code>
-        * [.partial(strings, ...expressions)](#module_component__partial) ⇒ [<code>Partial</code>](#new_partial_new)
+        * [.partial(strings, ...expressions)](#module_component__partial) ⇒ [<code>ComponentPartial</code>](#componentpartial)
+        * [.template()](#module_component__template) ⇒ [<code>ComponentPartial</code>](#componentpartial) \| <code>Component</code>
         * [.toString()](#module_component__tostring) ⇒ <code>string</code>
         * [.render()](#module_component__render) ⇒ <code>Component</code>
         * [.onCreate(...args)](#module_component__oncreate)
@@ -15,9 +19,9 @@
         * [.onUpdate()](#module_component__onupdate)
         * [.onDestroy(...args)](#module_component__ondestroy)
     * _static_
-        * [.markAsSafeHTML(value)](#module_component_markassafehtml) ⇒ [<code>SafeHTML</code>](#new_safehtml_new)
+        * [.markAsSafeHTML(value)](#module_component_markassafehtml) ⇒ <code>object</code>
         * [.extend(object)](#module_component_extend)
-        * [.mount([options], [el], [hydrate])](#module_component_mount) ⇒ <code>Component</code>
+        * [.mount([options], [containerEl], [shouldHydrateExistingDOM])](#module_component_mount) ⇒ <code>Component</code>
         * [.create(strings, ...expressions)](#module_component_create) ⇒ <code>Component</code>
 * [Emitter](#module_emitter)
     * [.on(type, listener)](#module_emitter__on) ⇒ <code>function</code>
@@ -58,13 +62,23 @@
         * [.sanitize(value)](#module_view_sanitize) ⇒ <code>string</code>
         * [.resetUid()](#module_view_resetuid)
 
+## Typedefs
+
+<dl>
+<dt><a href="#componentpartial">ComponentPartial</a> : <code>object</code></dt>
+<dd><p>An opaque partial template produced by <a href="#module_component__partial">component.partial</a>.
+It carries a template&#39;s structure and current expressions so the render engine can
+patch it in place.</p>
+</dd>
+</dl>
+
 <a name="module_component" id="module_component" class="anchor"></a>
 ## Component ⇐ <code>View</code>
-Components are a special kind of `View` that is designed to be easily composable, 
-making it simple to add child views and build complex user interfaces.  
-Unlike views, which are render-agnostic, components have a specific set of rendering 
-guidelines that allow for a more declarative development style.  
-Components are defined with the [Component.create](#module_component_create) static method, which takes a tagged template string or a function that returns another component.
+Components are a special kind of `View` that is designed to be easily composable,
+making it simple to add child views and build complex user interfaces.
+Unlike views, which are render-agnostic, components have a specific set of rendering
+guidelines that allow for a more declarative development style.
+A component renders from its [template](#module_component__template) method, which returns a partial (built with [partial](#module_component__partial)) or a child component. Let the [Component.create](#module_component_create) static method write it from a template function, the shortest form for presentational components; define it in a subclass, for components with methods or state; or pass `create` a tagged template string, whose interpolations are defined with the declaration, so dynamic values must be functions.
 
 **Extends**: <code>View</code>  
 **See**: [Component.create](#module_component_create)  
@@ -77,21 +91,25 @@ Components are defined with the [Component.create](#module_component_create) sta
 
 | Name | Type | Description |
 | --- | --- | --- |
-| [key] | <code>string</code> | A unique key to identify the component. Components with keys are recycled when the same key is found in the previous render. Unkeyed components are recycled based on type and position. |
+| [key] | <code>string</code> \| <code>number</code> | A unique key to identify the component. Components with keys are recycled when a previous child of the same class with the same key is found in the previous render of the same interpolation. Unkeyed components are recycled by type and position for a single value, but are never recycled inside an array. Keys are compared by identity, so `1` and `'1'` are different keys. |
 | [model] | <code>Model</code> | A `Model` or any emitter object containing data and business logic. The component will listen to `change` events and call `onChange` lifecycle method. |
 | [state] | <code>Model</code> | A `Model` or any emitter object containing data and business logic, to be used as internal state. The component will listen to `change` events and call `onChange` lifecycle method. |
-| [props] | <code>Model</code> | Automatically created from any options not merged to the component instance. Contains props passed from parent component as a `Model`. The component will listen to `change` events on props and call `onChange` lifecycle method. When a component with a `key` is recycled during parent re-render, new props are automatically updated and any changes trigger a re-render. |
+| props | <code>Model</code> | Automatically created from any options not merged to the component instance. Contains props passed from parent component, to be read. A plain object in the constructor, then a `Model` from the first render on, built by [createProps](#module_component__createprops): the component will listen to `change` events on props and call `onChange` lifecycle method. When the component is recycled during a parent re-render, its props are set again and any change triggers a re-render. Props are compared by identity, so a function, object or array created during the parent's render counts as a change every time. |
 | html | <code>function</code> | Alias of [partial](#module_component__partial), bound to the component instance. Not set when a subclass defines its own `html`. |
 
 **Example**  
 ```js
 import { Component, Model } from 'rasti';
 // Create Timer component.
-const Timer = Component.create`
-    <div>
-        Seconds: <span>${({ model }) => model.seconds}</span>
-    </div>
-`;
+class Timer extends Component {
+    template() {
+        return this.html`
+            <div>
+                Seconds: <span>${this.model.seconds}</span>
+            </div>
+        `;
+    }
+}
 // Create model to store seconds.
 const model = new Model({ seconds : 0 });
 // Mount timer on body.
@@ -102,8 +120,12 @@ setInterval(() => model.seconds++, 1000);
 
 * [Component](#module_component) ⇐ <code>View</code>
     * _instance_
+        * [.createProps(props)](#module_component__createprops) ⇒ <code>Model</code>
+        * [.provide()](#module_component__provide) ⇒ <code>object</code> \| <code>null</code>
+        * [.inject(key)](#module_component__inject) ⇒ <code>Model</code>
         * [.subscribe(model, [type], [listener])](#module_component__subscribe) ⇒ <code>Component</code>
-        * [.partial(strings, ...expressions)](#module_component__partial) ⇒ [<code>Partial</code>](#new_partial_new)
+        * [.partial(strings, ...expressions)](#module_component__partial) ⇒ [<code>ComponentPartial</code>](#componentpartial)
+        * [.template()](#module_component__template) ⇒ [<code>ComponentPartial</code>](#componentpartial) \| <code>Component</code>
         * [.toString()](#module_component__tostring) ⇒ <code>string</code>
         * [.render()](#module_component__render) ⇒ <code>Component</code>
         * [.onCreate(...args)](#module_component__oncreate)
@@ -115,16 +137,94 @@ setInterval(() => model.seconds++, 1000);
         * [.onUpdate()](#module_component__onupdate)
         * [.onDestroy(...args)](#module_component__ondestroy)
     * _static_
-        * [.markAsSafeHTML(value)](#module_component_markassafehtml) ⇒ [<code>SafeHTML</code>](#new_safehtml_new)
+        * [.markAsSafeHTML(value)](#module_component_markassafehtml) ⇒ <code>object</code>
         * [.extend(object)](#module_component_extend)
-        * [.mount([options], [el], [hydrate])](#module_component_mount) ⇒ <code>Component</code>
+        * [.mount([options], [containerEl], [shouldHydrateExistingDOM])](#module_component_mount) ⇒ <code>Component</code>
         * [.create(strings, ...expressions)](#module_component_create) ⇒ <code>Component</code>
 
+<a name="module_component__createprops" id="module_component__createprops" class="anchor"></a>
+### component.createProps(props) ⇒ <code>Model</code>
+Build the `Model` the component keeps its props in. Called once, on the first
+render, with the options the parent passed that are not component or view
+options; until then `this.props` is that plain object.
+
+Override it to give props a model of your own — one with `defaults`, or one that
+validates what a parent passes.
+
+**Kind**: instance method of [<code>Component</code>](#module_component)  
+**Returns**: <code>Model</code> - The model to keep the props in.  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| props | <code>object</code> | The props the component was mounted with. |
+
+**Example**  
+```js
+const Button = Component.create`<button>${({ props }) => props.label}</button>`.extend({
+    createProps(props) {
+        return new ButtonProps(props);
+    }
+});
+```
+<a name="module_component__provide" id="module_component__provide" class="anchor"></a>
+### component.provide() ⇒ <code>object</code> \| <code>null</code>
+Provide contexts to the components this one hosts, at any depth: its children,
+including the content slotted into it, and their own. Called on every render,
+before the template's children render.
+
+Return an object mapping each context key to the values of that context, or `null`
+to provide nothing. Each key gets one `Model`, created on the first render and
+`set` with the returned values on every later one, so return the same keys, with
+the same properties, on every render (`null` for a value that is absent). Use
+`Symbol` keys exported by a module of their own, so neither side imports the other.
+
+**Kind**: instance method of [<code>Component</code>](#module_component)  
+**Returns**: <code>object</code> \| <code>null</code> - The values of each context, by key.  
+**Example**  
+```js
+import { Component } from 'rasti';
+import { FormControl } from './form-control.js';
+
+class Field extends Component {
+    provide() {
+        const { controlId, error } = this.props;
+        return { [FormControl] : { id : controlId, invalid : !!error } };
+    }
+}
+```
+<a name="module_component__inject" id="module_component__inject" class="anchor"></a>
+### component.inject(key) ⇒ <code>Model</code>
+Read a context provided by a parent. The search starts at `this.parent` and walks
+up the views that adopted this one, so a component that provides a key reads its
+parent's, not its own. Bound to the component instance from the first render on.
+
+Returns the `Model` of the nearest parent that provides `key`, or a shared, empty
+and frozen `Model` when none does: its properties read `undefined`, so a consumer
+falls back to its own defaults. The component subscribes to each provider's model
+it reads, like it does to `props`, and re-renders when the provided values change.
+
+**Kind**: instance method of [<code>Component</code>](#module_component)  
+**Returns**: <code>Model</code> - The context model.  
+
+| Param | Type | Description |
+| --- | --- | --- |
+| key | <code>symbol</code> \| <code>string</code> | The context key. |
+
+**Example**  
+```js
+import { Component } from 'rasti';
+import { FormControl } from './form-control.js';
+
+const Input = Component.create`
+    <input id="${({ props, inject }) => props.id || inject(FormControl).id}" />
+`;
+```
 <a name="module_component__subscribe" id="module_component__subscribe" class="anchor"></a>
 ### component.subscribe(model, [type], [listener]) ⇒ <code>Component</code>
 Subscribes to a `change` event on a model or emitter object and invokes the `onChange` lifecycle method.
 The subscription is automatically cleaned up when the component is destroyed.
-By default, the component subscribes to changes on `this.model`, `this.state`, and `this.props`.
+By default, the component subscribes to changes on `this.model`, `this.state`, `this.props`,
+and the contexts it reads with `inject`.
 
 **Kind**: instance method of [<code>Component</code>](#module_component)  
 **Returns**: <code>Component</code> - The current component instance for chaining.  
@@ -136,16 +236,22 @@ By default, the component subscribes to changes on `this.model`, `this.state`, a
 | [listener] | <code>function</code> | <code>this.onChange</code> | The callback to invoke when the event is emitted. |
 
 <a name="module_component__partial" id="module_component__partial" class="anchor"></a>
-### component.partial(strings, ...expressions) ⇒ [<code>Partial</code>](#new_partial_new)
+### component.partial(strings, ...expressions) ⇒ [<code>ComponentPartial</code>](#componentpartial)
 Tagged template helper method.
-Used to create a partial template.  
-It will return a Partial object that preserves structure for position-based recycling.
-Components will be added as children by the parent component. Template strings literals 
-will be marked as safe HTML to be rendered.
+Used to create a partial template.
+It will return a `Partial`: the template's structure paired with this render's
+expressions, which the component renders and then patches in place on later renders.
+Components interpolated in it will be added as children by the parent component.
+Template strings literals will be marked as safe HTML to be rendered.
 This method is bound to the component instance by default, and is also available as `this.html`.
 
+A partial used inside an interpolation may render any number of nodes, and may be
+swapped for a different template between renders. The partial returned by
+[template](#module_component__template) is the component's root and is
+restricted on both counts.
+
 **Kind**: instance method of [<code>Component</code>](#module_component)  
-**Returns**: [<code>Partial</code>](#new_partial_new) - Partial object containing strings and expressions.  
+**Returns**: [<code>ComponentPartial</code>](#componentpartial) - The partial to render.  
 
 | Param | Type | Description |
 | --- | --- | --- |
@@ -176,11 +282,58 @@ const Main = Component.create`
     }
 });
 ```
+<a name="module_component__template" id="module_component__template" class="anchor"></a>
+### component.template() ⇒ [<code>ComponentPartial</code>](#componentpartial) \| <code>Component</code>
+Return the component's root partial. Called on every render, so interpolated
+values are recomputed. Override it (directly, via `extend`, or through `create`)
+to define the markup. It may also return a child component instance, in which case
+the component is rendered as a <b>container</b> around it. A root partial that is
+a single component tag (``this.html`<${Child} />` ``) makes a container too, and
+builds the child only when it cannot recycle the previous one (see `render`). So
+does returning the content slotted into it (`this.props.renderChildren()`), when
+that content has a single root element: the component adds no element of its own,
+and the components in that content are its children.
+
+The base implementation builds the element the way a view does: from `this.tag`
+(defaulting to `div`) and the component's `attributes`, rendering the content the
+parent slotted into it (`props.renderChildren`). A void tag renders self-closed
+and takes no content.
+
+```javascript
+// <section class="panel">Content</section>
+Component.mount({
+    tag : 'section',
+    attributes : { class : 'panel' },
+    renderChildren : () => 'Content'
+}, document.body);
+```
+
+The root element is created on the first render and keeps its tag from then on:
+later renders patch that element in place, so a `tag` that changes afterwards is
+not applied — and one that changes between a void and a non-void tag throws, since
+that does change the root template.
+
+Two restrictions apply to the root partial, and only to it — the partials rendered
+inside an interpolation are free of both:
+
+- It must have a <b>single root element</b>, which becomes the component's `this.el`.
+  Development builds throw when it resolves to anything else, since the nodes
+  beside the root would be left out of every update.
+- It must be built from the <b>same template</b> on every render, since the root is
+  patched in place; returning a different one throws. Branch inside the interpolations
+  instead of switching the root itself.
+
+**Kind**: instance method of [<code>Component</code>](#module_component)  
+**Returns**: [<code>ComponentPartial</code>](#componentpartial) \| <code>Component</code> - The root partial, or a child component to contain.  
 <a name="module_component__tostring" id="module_component__tostring" class="anchor"></a>
 ### component.toString() ⇒ <code>string</code>
 Render the component as a string.
-Used internally on the render process.  
+Used internally on the render process.
 Use it for server-side rendering or static site generation.
+
+Rendering is the `toString` contract: every piece Rasti emits answers it with
+the markup it stands for, so a component goes straight into any HTML string —
+interpolated into a server-side layout, or concatenated with it.
 
 **Kind**: instance method of [<code>Component</code>](#module_component)  
 **Returns**: <code>string</code> - The rendered component.  
@@ -208,39 +361,63 @@ console.log(`${app}`);
 ### component.render() ⇒ <code>Component</code>
 Render the `Component`.
 
-**First render (when `this.el` is not present):**
-This is the initial render call. The component will be rendered as a string inside a `DocumentFragment` and hydrated, 
-making `this.el` available. `this.el` is the root DOM element of the component that can be applied to the DOM. 
-The `onHydrate` lifecycle method will be called. 
+**First render (before the component is hydrated):**
+This is the initial render call, where `template()` runs for the first time. The component will be rendered
+as a string inside a `DocumentFragment` and hydrated, making `this.el` available. `this.el` is the root DOM
+element of the component that can be applied to the DOM. If the component has its own `el`, it hydrates onto
+that existing DOM instead (server-side rendered markup).
+The `onHydrate` lifecycle method will be called.
 
-**Note:** Typically, you don't need to call `render()` directly for the first render. The static method `Component.mount()` 
+**Note:** Typically, you don't need to call `render()` directly for the first render. The static method `Component.mount()`
 handles this process automatically, creating the component instance, rendering it, and appending it to the DOM.
 
-**Update render (when `this.el` is present):**
-This indicates the component is being updated. The method will:
-- Update only the attributes of the root element and child elements
-- Update only the content of interpolations (the dynamic parts of the template)
+**Update render (once the component is hydrated):**
+The component keeps its root partial and root element, and reconciles their
+contents recursively instead of rendering the whole tree from scratch. Elements
+and retained partials are patched in place, matching children are recycled, and
+an interpolation region is regenerated only when its occupant changes identity
+or shape. The method will:
+- Diff and update the attributes of every element in the template and in its partials
+- Reconcile the content of each interpolation (the dynamic parts of the template), updating nested partials in place
 - For container components (components that render a single child component), update the single interpolation
 
 The `onBeforeUpdate` lifecycle method will be called at the beginning, followed by the `onUpdate` lifecycle method at the end.
 
+A render asked for while the component is rendering, its hydration included, does not interrupt it: it runs
+once that render is done, after `onHydrate` or `onUpdate`.
+
 **Child component handling:**
 When rendering child components, they can be either recreated or recycled:
 
-- **Recreation:** A new component instance is created, running the constructor again. This happens when no matching component 
+- **Recreation:** A new component instance is created, running the constructor again. This happens when no matching component
   is found for recycling.
 
 - **Recycling:** The same component instance is reused. Recycling happens in two ways:
-  - Components with a `key` are recycled if a previous child with the same key exists
   - Unkeyed components are recycled if they have the same type and position in the template or partial
+  - Components with a `key` are recycled if a previous child of the same class with the same key occupied the same interpolation
+
+  A `key` identifies a component among the siblings of its own interpolation, which is what lets the items
+  of a list be reordered without recreating them: ``items.map(item => html`<${Row} key="${item.id}" />`)``
+  reuses the rows and moves them into place. Nested arrays are one list, so
+  ``groups.map(group => group.map(…))`` does the same with its rows. A component inside any other partial,
+  wrapped in markup (``html`<li><${Row} key="…" /></li>` ``) or not (``html`${Row.mount({ key : … })}` ``),
+  belongs to that partial instead, and is recreated when the list reorders. Development builds warn about it.
 
   When a component is recycled:
   - The `onBeforeRecycle` lifecycle method is called when recycling starts
   - The component's `this.props` is updated with the new props from the parent
   - The `onRecycle` lifecycle method is called after props are updated
 
-  A recycled component may not use props at all and remain unchanged, or it may be subscribed to a different model 
+  A recycled component may not use props at all and remain unchanged, or it may be subscribed to a different model
   (or even the same model as the parent) and update independently in subsequent render cycles.
+
+- **Component tags and built components:** a child written as a component tag (``html`<${Row} key="…" />` ``)
+  is built only when it is recreated: when the render recycles a previous child instead, the tag's attributes go
+  straight to it as props, and no new instance is created. A child an expression builds
+  (`Row.mount(options)` or `new Row(options)`) is a new instance on every render, so its constructor and
+  `onCreate` run each time; when the render recycles the previous child in its place, the new instance takes no
+  part in the render: its props are handed to the previous one and it is destroyed, running `onDestroy`.
+  Both forms recycle the same way. Prefer the tag: it does less work on every update.
 
 **Kind**: instance method of [<code>Component</code>](#module_component)  
 **Returns**: <code>Component</code> - The component instance.  
@@ -250,6 +427,12 @@ Lifecycle method. Called when the component is created, at the end of the constr
 This method receives the same arguments passed to the constructor (options and any additional parameters).
 It executes both on client and server.
 Use this method to define models or state that will be used later in `onHydrate`.
+
+A child written as a component tag is only created when the parent's render does not
+recycle a previous one. A child built in an expression (`Child.mount(options)` or
+`new Child(options)`) is created on every render of its parent, and when the
+previous one is recycled instead, the new one is destroyed without ever rendering.
+Keep `onCreate` free of side effects that outlive the instance.
 
 **Kind**: instance method of [<code>Component</code>](#module_component)  
 
@@ -275,7 +458,13 @@ render when needed.
 
 <a name="module_component__onhydrate" id="module_component__onhydrate" class="anchor"></a>
 ### component.onHydrate()
-Lifecycle method. Called when the component is rendered for the first time and hydrated in a DocumentFragment.
+Lifecycle method. Called when the component is rendered for the first time and hydrated.
+Its DOM is already in place: in the container it was mounted into, in the existing DOM it hydrated, or in
+its parent's DOM when an update added it. A component rendered with `render()` alone hydrates in a detached
+`DocumentFragment`.
+A model written here reaches the components already hydrated, its ancestors included, which render once the
+render in progress is done; the components hydrated after this one rendered the previous value, and show it
+until the next change.
 This method only executes on the client and only during the first render.
 Use this method for client-only operations like making API requests or setting up browser-specific functionality.
 
@@ -286,7 +475,7 @@ Lifecycle method. Called before the component is recycled and reused between ren
 This method is called at the beginning of the `recycle` method, before any recycling operations occur.
 
 A component is recycled when:
-- It has a `key` and a previous child with the same key exists
+- It has a `key` and a previous child of the same class with the same key exists
 - It doesn't have a `key` but has the same type and position in the template or partial
 
 Use this method to perform operations that need to happen before the component is recycled,
@@ -298,7 +487,7 @@ such as storing previous state or preparing for the recycling.
 Lifecycle method. Called when the component is recycled and reused between renders.
 
 A component is recycled when:
-- It has a `key` and a previous child with the same key exists
+- It has a `key` and a previous child of the same class with the same key exists
 - It doesn't have a `key` but has the same type and position in the template or partial
 
 During recycling, the component instance is reused and its props are updated with new values.
@@ -324,6 +513,9 @@ Use this method to perform operations that need to happen on every update.
 ### component.onDestroy(...args)
 Lifecycle method. Called when the component is destroyed.
 Use this method to clean up resources, cancel timers, remove event listeners, etc.
+It also runs for a child built in an expression (`Child.mount(options)` or
+`new Child(options)`) that the parent's render discards because it recycles the
+previous one (see `render`).
 
 **Kind**: instance method of [<code>Component</code>](#module_component)  
 
@@ -332,15 +524,15 @@ Use this method to clean up resources, cancel timers, remove event listeners, et
 | ...args | <code>\*</code> | Options object or any arguments passed to `destroy` method. |
 
 <a name="module_component_markassafehtml" id="module_component_markassafehtml" class="anchor"></a>
-### Component.markAsSafeHTML(value) ⇒ [<code>SafeHTML</code>](#new_safehtml_new)
-Mark a string as safe HTML to be rendered.  
-Normally you don't need to use this method, as Rasti will automatically mark string literals 
-as safe HTML when the component is [created](#module_component_create) and when 
-using the [Component.partial](#module_component__partial) method.  
+### Component.markAsSafeHTML(value) ⇒ <code>object</code>
+Mark a string as safe HTML to be rendered.
+Normally you don't need to use this method, as Rasti will automatically mark string literals
+as safe HTML when the component is [created](#module_component_create) and when
+using the [Component.partial](#module_component__partial) method.
 Be sure that the string is safe to be rendered, as it will be inserted into the DOM without any sanitization.
 
 **Kind**: static method of [<code>Component</code>](#module_component)  
-**Returns**: [<code>SafeHTML</code>](#new_safehtml_new) - A safe HTML object.  
+**Returns**: <code>object</code> - An opaque safe HTML value.  
 
 | Param | Type |
 | --- | --- |
@@ -357,24 +549,24 @@ Helper method used to extend a `Component`, creating a subclass.
 | object | <code>object</code> \| <code>function</code> | Object containing methods to be added to the new `Component` subclass. Also can be a function that receives the parent prototype and returns an object. |
 
 <a name="module_component_mount" id="module_component_mount" class="anchor"></a>
-### Component.mount([options], [el], [hydrate]) ⇒ <code>Component</code>
+### Component.mount([options], [containerEl], [shouldHydrateExistingDOM]) ⇒ <code>Component</code>
 Mount the component into the DOM.
 Creates a new component instance with the provided options and optionally mounts it into the DOM.
 
 **Mounting modes:**
 - **Normal mount** (default): Renders the component as HTML and appends it to the provided element. Use this for client-side rendering.
-- **Hydration mode**: Assumes the DOM already contains the component's HTML (from server-side rendering). 
+- **Hydration mode**: Assumes the DOM already contains the component's HTML (from server-side rendering).
 
-If `el` is not provided, the component is instantiated but not mounted (the same as using `new Component(options)`). You can mount it later by calling `render()` and appending the element (`this.el`) to the DOM.
+If `containerEl` is not provided, the component is instantiated but not mounted (the same as using `new Component(options)`). You can mount it later by calling `render()` and appending the element (`this.el`) to the DOM.
 
 **Kind**: static method of [<code>Component</code>](#module_component)  
 **Returns**: <code>Component</code> - The component instance.  
 
 | Param | Type | Default | Description |
 | --- | --- | --- | --- |
-| [options] | <code>object</code> | <code>{}</code> | The component options. These will be passed to the constructor and can include                               `model`, `state`, `props`, lifecycle methods, and any other component-specific options. |
-| [el] | <code>node</code> |  | The DOM element where the component will be mounted. If provided, the component will be                     rendered and appended to this element. If not provided, the component is created but not mounted. |
-| [hydrate] | <code>boolean</code> | <code>false</code> | If `true`, enables hydration mode for server-side rendering. The component will                                   assume the DOM already contains its HTML structure and will only hydrate it.                                  If `false` (default), the component will be rendered from scratch and appended to `el`. |
+| [options] | <code>object</code> | <code>{}</code> | The component options. These will be passed to the constructor and can include                              `model`, `state`, `props`, lifecycle methods, and any other component-specific options. |
+| [containerEl] | <code>node</code> |  | The DOM element where the component will be mounted. If provided, the component                             will be rendered and appended to this element. If not provided, the component is                             created but not mounted. A component that has its own `el` (an option, a class                             field, or a function that returns it) hydrates onto that element instead, as                             `render()` does, and the container is not used. |
+| [shouldHydrateExistingDOM] | <code>boolean</code> | <code>false</code> | If `true`, enables hydration mode for server-side rendering. The                                                   component will assume the DOM already contains its HTML structure                                                   and will only hydrate it. If `false` (default), the component will                                                   be rendered from scratch and appended to `containerEl`. |
 
 **Example**  
 ```js
@@ -405,122 +597,86 @@ const hydratedButton = Button.mount({
 ```
 <a name="module_component_create" id="module_component_create" class="anchor"></a>
 ### Component.create(strings, ...expressions) ⇒ <code>Component</code>
-Takes a tagged template string or a function that returns another component, and returns a new `Component` class.
-- The template outer tag and attributes will be used to create the view's root element.
-- The template inner HTML will be used as the view's template.
+Takes a template function, or a tagged template string, and returns a new `Component` class. Both are sugar for defining the component's [template](#module_component__template) method. A component with methods, state or several hooks reads better as a subclass that defines `template()` itself; `create` suits presentational components.
+- **Template function**: the function is used as `template()` itself, so it re-runs on
+  every render and interpolates plain values. It is called with the component as its
+  argument, so an arrow function destructures what it uses, and a `function` reads `this`.
+  It returns a partial, or a component to contain.
   ```javascript
-  const Button = Component.create`<button class="button">Click me</button>`;
-  ```
-- Template interpolations that are functions will be evaluated during the render process, receiving the view instance as an argument and being bound to it. If the function returns `null`, `undefined`, `false`, or an empty string, the interpolation won't render any content.
-  ```javascript
-  const Button = Component.create`
-      <button class="${({ props }) => props.className}">
-          ${({ props }) => props.renderChildren()}
+  const Button = Component.create(({ props, html }) => html`
+      <button class="${props.className}">
+          ${props.renderChildren()}
       </button>
+  `);
+  ```
+- **Tagged template**: the template becomes the component's root partial, and its outer
+  element becomes `this.el`. Its interpolations are defined once, with the declaration, so
+  anything dynamic must be a function: it is called on every render, bound to the
+  component and receiving it as its argument. That pays off in a few specific cases. A
+  function that returns `null`, `undefined`, `false` or an empty string renders nothing.
+  ```javascript
+  const Row = Component.create`
+      <tr class="${({ props }) => props.selected ? 'selected' : ''}">
+          <td>${({ model }) => model.label}</td>
+          <td><a onClick=${function() { this.props.handleRemove(this.model); }}>Remove</a></td>
+      </tr>
   `;
   ```
-- Attach DOM event handlers per element using camel-cased attributes.
-  Event handlers are automatically bound to the component instance (`this`).
-  Internally, Rasti uses event delegation to the component's root element for performance.
-  
-  **Attribute Quoting:**
-  - **Quoted attributes** (`onClick="${handler}"`) evaluate the expression first, useful for dynamic values
-  - **Unquoted attributes** (`onClick=${handler}`) pass the function reference directly
-  
-  **Listener Signature:** `(event, component, matched)`
-  - `event`: The native DOM event object
-  - `component`: The component instance (same as `this`)
-  - `matched`: The element that matched the event (useful for delegation)
-  
+- **Attributes**: a quoted value that is a function is called and its result used; an
+  unquoted one is passed as it is. A boolean decides whether the attribute is present.
   ```javascript
-  const Button = Component.create`
-      <button 
-          onClick=${function(event, component, matched) {
-              // this === component
-              console.log('Button clicked:', matched);
-          }}
-          onMouseOver="${({ model }) => () => model.isHovered = true}"
-          onMouseOut="${({ model }) => () => model.isHovered = false}"
-      >
-          Click me
-      </button>
-  `;
+  const Input = Component.create(({ props, html }) => html`
+      <input type="text" disabled="${props.disabled}" />
+  `);
   ```
-  
-  If you need custom delegation (e.g., `{'click .selector': 'handler'}`), 
+- **Event handlers**: camel-cased `on*` attributes bind a function, or a string naming a
+  method of the component. The handler runs with `this` bound to the component and
+  receives `(event, component, matched)`, `matched` being the element that carries the
+  attribute. Handlers are not bound to the elements: one listener per event type is
+  delegated to the component's root element and looks the handler up on each event, so a
+  handler created anew on every render touches no DOM. On a component tag, an attribute
+  is an option for the child, not a listener: name callback props `handle*`, since
+  lifecycle hook names such as `onChange` are options the component takes for itself.
+  ```javascript
+  const Counter = Component.create(({ model, html }) => html`
+      <div>
+          <span>${model.count}</span>
+          <button onClick=${() => model.count++}>+</button>
+          <button onClick="reset">Reset</button>
+      </div>
+  `).extend({
+      reset() {
+          this.model.count = 0;
+      }
+  });
+  ```
+  If you need custom delegation (e.g., `{'click .selector': 'handler'}`),
   you may override the `events` property as described in [View.delegateEvents](#module_view__delegateevents).
-- Boolean attributes should be passed in the format `attribute="${() => true}"`. `false` attributes won't be rendered. `true` attributes will be rendered without a value.
+- **Child components** are written as tags: attributes become props, and the content
+  between the tags becomes `props.renderChildren`. In a list, give each one a `key`, so it
+  is reused and moved instead of built again on every update.
   ```javascript
-  const Input = Component.create`
-      <input type="text" disabled=${({ props }) => props.disabled} />
-  `;
-  ```
-- If the interpolated function returns a component instance, it will be added as a child component.
-- If the interpolated function returns an array, each item will be evaluated as above.
-  ```javascript
-  // Create a button component.
-  const Button = Component.create`
-      <button class="button">
-          ${({ props }) => props.renderChildren()}
-      </button>
-  `;
-  // Create a navigation component. Add buttons as children. Iterate over items.
-  const Navigation = Component.create`
+  const Navigation = Component.create(({ props, html }) => html`
       <nav>
-          ${({ props }) => props.items.map(
-              item => Button.mount({ renderChildren : () => item.label })
-          )}
+          ${props.items.map(item => html`
+              <${Button} key="${item.id}" className="nav">${item.label}</${Button}>
+          `)}
       </nav>
-  `;
-  // Create a header component. Add navigation as a child.
-  const Header = Component.create`
-      <header>
-          ${({ props }) => Navigation.mount({ items : props.items})}
-      </header>
-  `;
+  `);
   ```
-- Child components can be added using a component tag.
+- **Containers**: a template that is a single component makes the component a
+  <b>container</b>: `this.el` is the child's element, with no wrapper around it.
   ```javascript
-  // Create a button component.
-  const Button = Component.create`
-      <button class="button">
-           ${({ props }) => props.renderChildren()}
-      </button>
-  `;
-  // Create a navigation component. Add buttons as children. Iterate over items.
-  const Navigation = Component.create`
-      <nav>
-          ${({ props, html }) => props.items.map(
-              item => html`<${Button}>${item.label}</${Button}>`
-          )}
-      </nav>
-  `;
-  // Create a header component. Add navigation as a child.
-  const Header = Component.create`
-      <header>
-          <${Navigation} items="${({ props }) => props.items}" />
-      </header>
-  `;
-  ```
-- If the tagged template contains only one expression that mounts a component, or the tags are references to a component, the component will be considered a <b>container</b>. It will render a single component as a child. `this.el` will be a reference to that child component's element.
-  ```javascript
-  // Create a button component.
-  const Button = Component.create`
-      <button class="${({ props }) => props.className}">
-          ${({ props }) => props.renderChildren()}
-      </button>
-  `;
-  // Create a container that renders a Button component.
   const ButtonOk = Component.create`
       <${Button} className="ok">Ok</${Button}>
   `;
-  // Create a container that renders a Button component, using a function.
-  const ButtonCancel = Component.create(() => Button.mount({
-      className : 'cancel',
-      renderChildren : () => 'Cancel'
-  }));
+  const ButtonCancel = Component.create(({ html }) => html`
+      <${Button} className="cancel">Cancel</${Button}>
+  `);
   ```
-- Called on a subclass, the new component extends it, so the template can use its methods.
+  The function may also return a component it builds (`Button.mount(options)`), which is
+  then built on every render (see [render](#module_component__render)).
+- **Called on a subclass**, the new component extends it, so the template can use its methods.
   ```javascript
   class ListBase extends Component {
       renderItems() {
@@ -537,7 +693,7 @@ Takes a tagged template string or a function that returns another component, and
 
 | Param | Type | Description |
 | --- | --- | --- |
-| strings | <code>string</code> \| <code>function</code> | HTML template for the component or a function that mounts a sub component. |
+| strings | <code>function</code> \| <code>string</code> | A template function that returns a partial or a child component, or a tagged template string for the component. |
 | ...expressions | <code>\*</code> | The expressions to be interpolated within the template. |
 
 <a name="module_emitter" id="module_emitter" class="anchor"></a>
@@ -940,6 +1096,11 @@ The property name uses `attributePrefix` + key (e.g., with prefix 'attr_', key '
 Called internally by the constructor for each key in `this.attributes`.
 Override with an empty method if you don't want automatic getters/setters.
 
+The accessors are generated once for each class and set of attributes, on a
+prototype shared by every model holding them, so they are inherited rather than
+own properties of the model. A class shares them for up to 256 sets; a model
+holding any other set gets a prototype of its own.
+
 **Kind**: instance method of [<code>Model</code>](#module_model)  
 
 | Param | Type | Description |
@@ -983,6 +1144,11 @@ This method is called internally by generated getters.
 Set one or more attributes into `this.attributes` and emit change events.
 Supports two call signatures: `set(key, value, ...args)` or `set(object, ...args)`.
 Additional arguments are passed to change event listeners, enabling custom behavior.
+
+A `set` called from a `change:attribute` listener joins the `change` event of the
+`set` that triggered it: that event is emitted once, after every `change:attribute`,
+with all the attributes changed in between and the arguments of the first `set`.
+A `set` called from a `change` listener emits a `change` event of its own.
 
 **Kind**: instance method of [<code>Model</code>](#module_model)  
 **Returns**: <code>Model</code> - This model instance for chaining  
@@ -1130,12 +1296,14 @@ If `this.el` is not present, an element will be created using `this.tag` (defaul
 
 | Name | Type | Description |
 | --- | --- | --- |
-| el | <code>node</code> \| <code>function</code> | Every view has a root DOM element stored at `this.el`. If not present, it will be created. If `this.el` is a function, it will be called to get the element at `this.ensureElement`, bound to the view instance. See [View.ensureElement](module_view__ensureelement). |
-| tag | <code>string</code> \| <code>function</code> | If `this.el` is not present, an element will be created using `this.tag` and `this.attributes`. Default is `div`. If it is a function, it will be called to get the tag, bound to the view instance. See [View.ensureElement](module_view__ensureelement). |
-| attributes | <code>object</code> \| <code>function</code> | If `this.el` is not present, an element will be created using `this.tag` and `this.attributes`. If it is a function, it will be called to get the attributes object, bound to the view instance. See [View.ensureElement](module_view__ensureelement). |
-| events | <code>object</code> \| <code>function</code> | Object in the format `{'event selector' : 'listener'}`. It will be used to bind delegated event listeners to the root element. If it is a function, it will be called to get the events object, bound to the view instance. See [View.delegateEvents](module_view_delegateevents). |
+| el | <code>node</code> \| <code>function</code> | Every view has a root DOM element stored at `this.el`. If not present, it will be created. If `this.el` is a function, it will be called to get the element at `this.ensureElement`, bound to the view instance. See [View.ensureElement](#module_view__ensureelement). |
+| tag | <code>string</code> \| <code>function</code> | If `this.el` is not present, an element will be created using `this.tag` and `this.attributes`. Default is `div`. If it is a function, it will be called to get the tag, bound to the view instance. See [View.ensureElement](#module_view__ensureelement). |
+| attributes | <code>object</code> \| <code>function</code> | If `this.el` is not present, an element will be created using `this.tag` and `this.attributes`. If it is a function, it will be called to get the attributes object, bound to the view instance. See [View.ensureElement](#module_view__ensureelement). |
+| events | <code>object</code> \| <code>function</code> | Object in the format `{'event selector' : 'listener'}`. It will be used to bind delegated event listeners to the root element. If it is a function, it will be called to get the events object, bound to the view instance. See [View.delegateEvents](#module_view__delegateevents). |
 | model | <code>object</code> | A model or any object containing data and business logic. |
-| template | <code>function</code> | A function that returns a string with the view's inner HTML. See [View.render](module_view__render). |
+| template | <code>function</code> | A function that returns a string with the view's inner HTML. See [View.render](#module_view__render). |
+| children | <code>Array.&lt;View&gt;</code> | Child views, added with `addChild` and destroyed with the view. |
+| parent | <code>View</code> \| <code>null</code> | The view that adopted this one with `addChild`. `null` before that, for a view mounted at the root, and after `destroy`. For a component's slotted content it is the component that renders it, not the one whose template wrote it. |
 | uid | <code>string</code> | Unique identifier for the view instance. This can be used to generate unique IDs for elements within the view. It is automatically generated and should not be set manually. |
 
 **Example**  
@@ -1250,6 +1418,7 @@ Override with your code. Useful to stop listening to model's events.
 ### view.addChild(child) ⇒ <code>View</code>
 Add a view as a child.
 Children views are stored at `this.children`, and destroyed when the parent is destroyed.
+Sets the child's `parent` to this view.
 Returns the child for chaining.
 
 **Kind**: instance method of [<code>View</code>](#module_view)  
@@ -1319,6 +1488,15 @@ When `delegateEvents` is called again, possibly with a different events object, 
 
 If more than one ancestor between `event.target` and the view's root element matches the selector, the listener will be
 invoked **once for each matched element** (from inner to outer).
+
+The ancestors are read when the event reaches the root element, before any listener runs. A listener that re-renders
+or removes nodes between the target and the root does not stop the others: the nodes it took out of the view are
+skipped, and the walk goes on through the ones left, up to the root.
+
+An event that does not bubble (`focus`, `blur`, `mouseenter`, `load`, `scroll`...) is matched against its target
+alone, as it would be by a listener on that element. It is caught on its way down to the target, so its listener runs
+before any listener on the target itself, and a `stopPropagation()` in it keeps the event from them. When views
+nested in each other both match the target, the outer one runs first.
 
 **Kind**: instance method of [<code>View</code>](#module_view)  
 **Returns**: <code>View</code> - Returns `this` for chaining.  
@@ -1423,3 +1601,10 @@ the generated unique IDs match those on the client, enabling seamless hydration 
 This method is inherited by [Component](#module_component).
 
 **Kind**: static method of [<code>View</code>](#module_view)  
+<a name="componentpartial" id="componentpartial" class="anchor"></a>
+## ComponentPartial : <code>object</code>
+An opaque partial template produced by [component.partial](#module_component__partial).
+It carries a template's structure and current expressions so the render engine can
+patch it in place.
+
+**Kind**: global typedef  

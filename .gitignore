@@ -1,7 +1,5 @@
 node_modules
-coverage
+/dist/
 *.log
-lib
-dist
-es
+*.tgz
 .DS_Store

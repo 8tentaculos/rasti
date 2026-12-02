@@ -136,6 +136,23 @@ describe('View', () => {
             expect(c).to.equal(v.children[0]);
         });
 
+        it('must set the parent of an adopted child', () => {
+            const v = new View();
+            const c = new View();
+            expect(v.parent).to.be.null;
+            expect(c.parent).to.be.null;
+            v.addChild(c);
+            expect(c.parent).to.equal(v);
+        });
+
+        it('must release the parent on destroy', () => {
+            const v = new View();
+            const c = v.addChild(new View());
+            v.destroy();
+            expect(c.destroyed).to.be.true;
+            expect(c.parent).to.be.null;
+        });
+
         it('must call onDestroy on children', (done) => {
             const v = new View();
             v.addChild(new View({ onDestroy : done }));
@@ -293,6 +310,33 @@ describe('View', () => {
             v.$('#btn').dispatchEvent(new MouseEvent('click', { bubbles : true }));
         });
 
+        it('must keep walking up when a listener takes nodes out of the view', () => {
+            class MyView extends View {
+                render() {
+                    this.el.innerHTML = '<section class="outer"><div class="inner"><button></button></div></section>';
+                    return this;
+                }
+            }
+            const calls = [];
+            MyView.prototype.events = {
+                'click button' : () => {
+                    calls.push('button');
+                    // Replace the button's parent: both leave the view.
+                    const inner = v.$('.inner');
+                    inner.parentNode.replaceChild(inner.cloneNode(true), inner);
+                },
+                'click .inner' : () => calls.push('inner'),
+                'click .outer' : () => calls.push('outer'),
+                'click' : () => calls.push('root')
+            };
+
+            const v = new MyView();
+            document.body.appendChild(v.render().el);
+            v.$('button').dispatchEvent(new MouseEvent('click', { bubbles : true }));
+
+            expect(calls).to.deep.equal(['button', 'outer', 'root']);
+        });
+
         it('must stop propagation when stopPropagation is called', (done) => {
             class MyView extends View {
                 render() {
@@ -415,6 +459,56 @@ describe('View', () => {
             button.dispatchEvent(new MouseEvent('click', { bubbles : true }));
             button.dispatchEvent(new MouseEvent('mouseover', { bubbles : true }));
             button.dispatchEvent(new MouseEvent('mouseout', { bubbles : true }));
+        });
+
+        it('must delegate events that do not bubble to their target alone', () => {
+            const calls = [];
+            const v = new View({
+                events : {
+                    'focus input' : () => calls.push('focus input'),
+                    'mouseenter section' : () => calls.push('mouseenter section'),
+                    'mouseenter span' : () => calls.push('mouseenter span'),
+                    'blur' : () => calls.push('blur root')
+                }
+            });
+            v.el.innerHTML = '<section><span>x</span></section><input>';
+            document.body.appendChild(v.el);
+
+            v.$('input').focus();
+            // Entering the span from outside also enters the section: each gets its own event.
+            v.$('span').dispatchEvent(new MouseEvent('mouseenter'));
+            v.el.dispatchEvent(new Event('blur'));
+
+            expect(calls).to.deep.equal(['focus input', 'mouseenter span', 'blur root']);
+        });
+
+        it('must remove the listeners of events that do not bubble on undelegate', () => {
+            let calls = 0;
+            const v = new View({ events : { 'focus input' : () => calls++ } });
+            v.el.innerHTML = '<input>';
+            document.body.appendChild(v.el);
+
+            v.undelegateEvents();
+            v.$('input').focus();
+
+            expect(calls).to.be.equal(0);
+        });
+
+        it('must delegate event types that are not a single word', () => {
+            const calls = [];
+            const v = new View({
+                events : {
+                    'sl-change .select' : () => calls.push('sl-change'),
+                    'htmx:afterSwap' : () => calls.push('htmx:afterSwap')
+                }
+            });
+            v.el.innerHTML = '<span class="select"></span>';
+            document.body.appendChild(v.el);
+
+            v.$('.select').dispatchEvent(new CustomEvent('sl-change', { bubbles : true }));
+            v.el.dispatchEvent(new CustomEvent('htmx:afterSwap'));
+
+            expect(calls).to.deep.equal(['sl-change', 'htmx:afterSwap']);
         });
     });
 });

@@ -1,15 +1,13 @@
 import Emitter from './Emitter.js';
+
 import getResult from './utils/getResult.js';
 import assignOption from './utils/assignOption.js';
 import validateListener from './utils/validateListener.js';
+import viewOptions from './utils/viewOptions.js';
 import createDevelopmentErrorMessage from './utils/createDevelopmentErrorMessage.js';
 import createProductionErrorMessage from './utils/createProductionErrorMessage.js';
-import __DEV__ from './utils/dev.js';
 
-/*
- * These option keys will be extended on the view instance.
- */
-const viewOptions = ['el', 'tag', 'attributes', 'events', 'model', 'template', 'onDestroy'];
+import __DEV__ from './utils/dev.js';
 
 /**
  * - Listens for changes and renders the UI.
@@ -26,12 +24,14 @@ const viewOptions = ['el', 'tag', 'attributes', 'events', 'model', 'template', '
  * @module
  * @extends Emitter
  * @param {object} options Object containing options. The following keys will be merged into the view instance: `el`, `tag`, `attributes`, `events`, `model`, `template`, `onDestroy`.
- * @property {node|Function} el Every view has a root DOM element stored at `this.el`. If not present, it will be created. If `this.el` is a function, it will be called to get the element at `this.ensureElement`, bound to the view instance. See {@link module_view__ensureelement View.ensureElement}.
- * @property {string|Function} tag If `this.el` is not present, an element will be created using `this.tag` and `this.attributes`. Default is `div`. If it is a function, it will be called to get the tag, bound to the view instance. See {@link module_view__ensureelement View.ensureElement}.
- * @property {object|Function} attributes If `this.el` is not present, an element will be created using `this.tag` and `this.attributes`. If it is a function, it will be called to get the attributes object, bound to the view instance. See {@link module_view__ensureelement View.ensureElement}.
- * @property {object|Function} events Object in the format `{'event selector' : 'listener'}`. It will be used to bind delegated event listeners to the root element. If it is a function, it will be called to get the events object, bound to the view instance. See {@link module_view_delegateevents View.delegateEvents}.
+ * @property {node|Function} el Every view has a root DOM element stored at `this.el`. If not present, it will be created. If `this.el` is a function, it will be called to get the element at `this.ensureElement`, bound to the view instance. See {@link #module_view__ensureelement View.ensureElement}.
+ * @property {string|Function} tag If `this.el` is not present, an element will be created using `this.tag` and `this.attributes`. Default is `div`. If it is a function, it will be called to get the tag, bound to the view instance. See {@link #module_view__ensureelement View.ensureElement}.
+ * @property {object|Function} attributes If `this.el` is not present, an element will be created using `this.tag` and `this.attributes`. If it is a function, it will be called to get the attributes object, bound to the view instance. See {@link #module_view__ensureelement View.ensureElement}.
+ * @property {object|Function} events Object in the format `{'event selector' : 'listener'}`. It will be used to bind delegated event listeners to the root element. If it is a function, it will be called to get the events object, bound to the view instance. See {@link #module_view__delegateevents View.delegateEvents}.
  * @property {object} model A model or any object containing data and business logic.
- * @property {Function} template A function that returns a string with the view's inner HTML. See {@link module_view__render View.render}. 
+ * @property {Function} template A function that returns a string with the view's inner HTML. See {@link #module_view__render View.render}. 
+ * @property {View[]} children Child views, added with `addChild` and destroyed with the view.
+ * @property {View|null} parent The view that adopted this one with `addChild`. `null` before that, for a view mounted at the root, and after `destroy`. For a component's slotted content it is the component that renders it, not the one whose template wrote it.
  * @property {string} uid Unique identifier for the view instance. This can be used to generate unique IDs for elements within the view. It is automatically generated and should not be set manually.
  * @example
  * import { View, Model } from 'rasti';
@@ -72,17 +72,15 @@ export default class View extends Emitter {
         // Store child views,
         // so they can be destroyed.
         this.children = [];
+        // The view that adopted this one, set by its `addChild`.
+        this.parent = null;
         // Mutable array to store handlers to be called on destroy.
         this.destroyQueue = [];
-        this.viewOptions = [];
         // Extend "this" with options. An option overrides a getter declared by a
         // subclass even when the getter has no setter.
-        viewOptions.forEach(key => {
-            if (key in options) {
-                assignOption(this, key, options[key]);
-                this.viewOptions.push(key);
-            }
-        });
+        for (const key in options) {
+            if (viewOptions.has(key)) assignOption(this, key, options[key]);
+        }
         // Ensure that the view has a unique id at `this.uid`.
         this.ensureUid();
         // Ensure that the view has a root element at `this.el`.
@@ -135,6 +133,8 @@ export default class View extends Emitter {
         this.destroyQueue = [];
         // Call onDestroy lifecycle method
         this.onDestroy.apply(this, arguments);
+        // Release the parent.
+        this.parent = null;
         // Set destroyed flag.
         this.destroyed = true;
         // Return `this` for chaining.
@@ -151,12 +151,14 @@ export default class View extends Emitter {
     /**
      * Add a view as a child.
      * Children views are stored at `this.children`, and destroyed when the parent is destroyed.
+     * Sets the child's `parent` to this view.
      * Returns the child for chaining.
      * @param {View} child
      * @return {View}
      */
     addChild(child) {
         this.children.push(child);
+        child.parent = this;
         return child;
     }
 
@@ -221,7 +223,7 @@ export default class View extends Emitter {
      * @return {View} Return `this` for chaining.
      */
     removeElement() {
-        this.el.parentNode.removeChild(this.el);
+        this.el.remove();
         // Return `this` for chaining.
         return this;
     }
@@ -248,6 +250,15 @@ export default class View extends Emitter {
      *
      * If more than one ancestor between `event.target` and the view's root element matches the selector, the listener will be
      * invoked **once for each matched element** (from inner to outer).
+     *
+     * The ancestors are read when the event reaches the root element, before any listener runs. A listener that re-renders
+     * or removes nodes between the target and the root does not stop the others: the nodes it took out of the view are
+     * skipped, and the walk goes on through the ones left, up to the root.
+     *
+     * An event that does not bubble (`focus`, `blur`, `mouseenter`, `load`, `scroll`...) is matched against its target
+     * alone, as it would be by a listener on that element. It is caught on its way down to the target, so its listener runs
+     * before any listener on the target itself, and a `stopPropagation()` in it keeps the event from them. When views
+     * nested in each other both match the target, the outer one runs first.
      *
      * @param {object} [events] Object in the format `{'event selector' : 'listener'}`. Used to bind delegated event listeners to the root element.
      * @return {View} Returns `this` for chaining.
@@ -289,7 +300,7 @@ export default class View extends Emitter {
         const eventTypes = {};
 
         Object.keys(events).forEach(key => {
-            const match = key.match(/^(\w+)(?:\s+(.+))*$/);
+            const match = key.match(/^(\S+)(?:\s+(.+))*$/);
 
             if (!match) {
                 const message = `Invalid event format: ${key}`;
@@ -310,27 +321,39 @@ export default class View extends Emitter {
         });
 
         Object.keys(eventTypes).forEach(type => {
-            // Listener for the type of event.
-            const typeListener = (event) => {
-                let node = event.target;
-                // Traverse ancestors until reaching the view root (`this.el`).
-                while (node) {
-                    if (node.matches) {
-                        // Iterate and run every individual listener if the selector matches.
-                        eventTypes[type].forEach(([selector, listener]) => {
-                            if ((node === this.el && !selector) || (node !== this.el && node.matches(selector))) {
-                                listener.call(this, event, this, node);
-                            }
-                        });
+            // Run every individual listener whose selector matches `node`.
+            const handle = (event, node) => {
+                if (!node.matches) return;
+                eventTypes[type].forEach(([selector, listener]) => {
+                    if ((node === this.el && !selector) || (node !== this.el && node.matches(selector))) {
+                        listener.call(this, event, this, node);
                     }
-                    // Continue traversing ancestors until reaching the view root (`this.el`) or stopping propagation.
-                    node = node === this.el || event.cancelBubble ? null : node.parentElement;
+                });
+            };
+            // A bubbling event reaches the root once it has bubbled through every node below it.
+            const bubbleListener = (event) => {
+                if (!event.bubbles) return;
+                // The path from the target up to the view root (`this.el`), read before any
+                // listener runs: one that re-renders may take nodes out of it, and the walk
+                // has to go on through the ancestors that are left.
+                const path = [];
+                for (let node = event.target; node; node = node === this.el ? null : node.parentElement) path.push(node);
+                // Walk it until stopping propagation, skipping the nodes a listener took out
+                // of the view.
+                for (let i = 0; i < path.length && !event.cancelBubble; i++) {
+                    if (this.el.contains(path[i])) handle(event, path[i]);
                 }
             };
-            // Store the type and listener in the delegated event listeners array.
-            this.delegatedEventListeners.push([type, typeListener]);
-            // Add the event listener to the element.
-            this.el.addEventListener(type, typeListener);
+            // An event that does not bubble never reaches the root from below it, so it is caught
+            // on its way down to the target, in the capture phase, and only the target is matched.
+            const captureListener = (event) => {
+                if (!event.bubbles) handle(event, event.target);
+            };
+            // Store the type and listeners in the delegated event listeners array.
+            this.delegatedEventListeners.push([type, bubbleListener, false], [type, captureListener, true]);
+            // Add the event listeners to the element.
+            this.el.addEventListener(type, bubbleListener);
+            this.el.addEventListener(type, captureListener, true);
         });
         // Return `this` for chaining.
         return this;
@@ -343,8 +366,8 @@ export default class View extends Emitter {
      * @return {View} Return `this` for chaining.
      */
     undelegateEvents() {
-        this.delegatedEventListeners.forEach(([type, listener]) => {
-            this.el.removeEventListener(type, listener);
+        this.delegatedEventListeners.forEach(([type, listener, capture]) => {
+            this.el.removeEventListener(type, listener, capture);
         });
 
         this.delegatedEventListeners = [];
