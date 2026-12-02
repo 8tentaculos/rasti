@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-01
+
 ### Added
 
 - **`template()` as a first-class method**: a component's markup now comes from its `template()` method, which returns a partial (``this.partial`...` ``) or a child component (rendered as a container). A component can be authored by subclassing and implementing `template()`, in addition to `Component.create`. The root it returns is created once and patched in place on every later render, so it must be the same template each time: branch inside the interpolations rather than at the root, or it throws `Root template changed`.
@@ -503,7 +505,8 @@ Unlike views, which are render-agnostic, components have a specific set of rende
 
 * **BREAKING:** Removed emitter.emitAsync method.
 
-[unreleased]: https://github.com/8tentaculos/rasti/compare/v4.2.1...HEAD
+[unreleased]: https://github.com/8tentaculos/rasti/compare/v5.0.0...HEAD
+[5.0.0]: https://github.com/8tentaculos/rasti/compare/v4.2.1...v5.0.0
 [4.2.1]: https://github.com/8tentaculos/rasti/compare/v4.2.0...v4.2.1
 [4.2.0]: https://github.com/8tentaculos/rasti/compare/v4.1.4...v4.2.0
 [4.1.4]: https://github.com/8tentaculos/rasti/compare/v4.1.3...v4.1.4
