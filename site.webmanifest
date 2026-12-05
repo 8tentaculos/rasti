@@ -1,0 +1,25 @@
+{
+  "name": "Rasti – HTML-first, composable user interfaces",
+  "short_name": "Rasti",
+  "icons": [
+    {
+      "src": "/web-app-manifest-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/web-app-manifest-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/web-app-manifest-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "theme_color": "#f8f9fa",
+  "background_color": "#20282a",
+  "display": "standalone"
+}
