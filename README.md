@@ -6,19 +6,12 @@
 </p>
 
 <p align="center">
-    <b>HTML-first, composable user interfaces</b>
+    <b>Buildless, hydratable UI components</b>
 </p>
 
-**Rasti is a library for building state-driven user interfaces from HTML-first components.**
+**Rasti is a simple JavaScript library for creating fast, reactive user interfaces from components and models.**
 
-A component's template renders as **HTML first**. That markup is then **hydrated**, and from then on, when state changes, Rasti **patches only the regions that changed**.
-
-This has two consequences:
-
-- Parsing and DOM creation are delegated to the browser's own parser.
-- Server rendering, static builds and browser rendering all follow the same path.
-
-Underneath sits a small MVC core: a component is a **view**, **models** hold its state, and **event emitters** tie the two together.
+Components are written in standard **tagged template literals**, with nothing to compile. The first render produces **HTML**. The browser's own parser turns it into DOM, and then Rasti **hydrates** it. When state changes, Rasti re-renders the template and patches only what changed in the real DOM. The same render runs on the server.
 
 [![CI](https://github.com/8tentaculos/rasti/actions/workflows/ci.yml/badge.svg)](https://github.com/8tentaculos/rasti/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/rasti.svg)](https://www.npmjs.com/package/rasti)
@@ -29,20 +22,13 @@ Underneath sits a small MVC core: a component is a **view**, **models** hold its
 
 ## Key Features
 
-- **Template literals, components as tags**  
-  Templates are standard tagged template literals: no JSX, no compiler, no build step. A component is used inside another template as a tag, with props and children: `<${Link} href="${href}">${label}</${Link}>`. No registry, no custom elements.
-- **Handlers in the markup**  
-  Event handlers are written as attributes: `onClick=${() => this.increment()}`. They are delegated from the component's root element, so re-renders never bind listeners and an inline handler binds nothing.
-- **Updates in place**  
-  When state changes, Rasti re-evaluates the template and writes only the values that differ. The DOM is patched, not rebuilt, so focus, selection and input values persist.
-- **State in models, or anything that emits**  
-  `model`, `state` and `props` are Rasti models, and a component re-renders when they change. Anything else that emits `change` works too, such as a Backbone model or a store of your own.
-- **Real DOM, no wrapper**  
-  `render().el` is the element itself: no shadow DOM, no synthetic events, nothing between you and the node. Query it, style it, or hand it to another library.
-- **Server rendering and hydration**  
-  Rendering is just `toString`: a component drops into any HTML string, anywhere JavaScript runs — ``const html = `<body>${new App({ model })}</body>` `` — and picks up the served markup in the browser without recreating it.
-- **Typed**  
-  TypeScript declarations ship with the package, covering components, models and template interpolations.
+- **No build step** — The code you write runs as is, wherever JavaScript runs: no compiler, no bundler. Load Rasti with an import map, a `<script>` tag or npm.
+- **Server-ready** — Components have a `toString()` method: drop one into any HTML string, `` `<body>${new App({ model })}</body>` ``, in a server response or a static build, and Rasti hydrates that markup later in the browser.
+- **Declarative** — Write components with tagged template literals. Child components are tags: `<${Link} href="${href}">${label}</${Link}>`. Event handlers are written inline: `onClick=${() => this.increment()}`.
+- **Real DOM** — No virtual DOM, no shadow DOM, no synthetic events. The browser's own parser creates the DOM, and Rasti patches it in place. Events are delegated from the component's root element, available as `el`.
+- **Updates in place** — Patching keeps the nodes, so focus, selection and input values survive a re-render. Keyed lists reuse their components; unkeyed lists are patched by position.
+- **Models, or anything that emits** — A component re-renders when its `model`, `state` or `props` change. A legacy Backbone model or a store of your own works too, as long as it emits `change`.
+- **TypeScript** — Declarations included for components, models and template interpolations.
 
 ## Getting Started
 
@@ -242,7 +228,7 @@ To scaffold a real-world project, use [`create-rasti`](#scaffolding-a-new-projec
 
 ## Documentation
 
-- [Writing components](/docs/components.md) — the three forms and which to use, interpolations, containers and the root partial.
+- [Writing components](/docs/components.md) — the three forms and which to use, interpolations, containers, the root partial and mounting.
 - [TypeScript](/docs/typescript.md) — typing components, models and template interpolations.
 - [API documentation](/docs/api.md) — every Rasti class, method and option.
 - [Architecture overview](/docs/architecture.md) — how the pieces fit together: components, the render engine, recycling and SSR.

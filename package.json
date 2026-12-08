@@ -1,7 +1,7 @@
 {
     "name": "rasti",
     "version": "5.0.0",
-    "description": "HTML-first, composable user interfaces",
+    "description": "A simple JavaScript library for creating reactive user interfaces",
     "type": "module",
     "main": "./dist/esm/index.js",
     "module": "./dist/esm/index.js",

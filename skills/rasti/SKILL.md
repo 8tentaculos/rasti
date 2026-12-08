@@ -1,6 +1,6 @@
 ---
 name: rasti
-description: Builds user interfaces with Rasti, the HTML-first JavaScript UI library — components written as template functions, subclasses or tagged templates, template interpolations, event handlers, lifecycle hooks, keyed recycling, models and server-side rendering. Use when writing, reviewing or debugging code that imports `rasti`, or when the user asks about Rasti components or models.
+description: Builds user interfaces with Rasti, a JavaScript UI library — components written as template functions, subclasses or tagged templates, template interpolations, event handlers, lifecycle hooks, keyed recycling, models and server-side rendering. Use when writing, reviewing or debugging code that imports `rasti`, or when the user asks about Rasti components or models.
 license: MIT
 metadata:
   version: "5.0.0"
