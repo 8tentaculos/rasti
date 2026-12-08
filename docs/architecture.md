@@ -6,7 +6,7 @@ How Rasti is put together. Read this with [api.md](./api.md): the API reference 
 
 ## 1. Overview
 
-Rasti builds user interfaces from components. A component describes its markup with a tagged template, and its first output is an HTML string — the same markup in the browser and on the server. Models, views and event emitters are the building blocks underneath, in the Backbone tradition. Zero runtime dependencies.
+Rasti builds user interfaces from components. A component describes its markup with a tagged template, and its first output is an HTML string — the same markup in the browser and on the server. In the browser, the first render parses that string and hydrates it, the same steps a server-rendered page takes, so there is one render path wherever the component runs. Models, views and event emitters are the building blocks underneath, in the Backbone tradition. Zero runtime dependencies.
 
 Public surface:
 
@@ -323,6 +323,8 @@ Emission ids are convention, not an entry: `${uid}-${n}` counting from 1 in emis
 `component.toString()` (and string coercion) is the SSR path: emit the tree as HTML, no DOM. Since rendering is the `toString` contract (see §6), a component drops into whatever string builds the page.
 
 Ids are deterministic. Each view takes its `uid` from the module-level counter `View.uid` (`r1`, `r2`, …), and emission ids count per component from there (§6). The client reproduces the server's markup only if both start the counter at the same value, so the server resets it before each page with `View.resetUid()` (inherited as `Component.resetUid()`); otherwise the second request starts where the first left off. The client's counter is `0` on page load, so it needs no reset as long as nothing builds a view before the hydration.
+
+The counter is module state, so each copy of Rasti a page loads keeps its own. Components of different copies share a page side by side without trouble: each delegates from its own root and reads only its own attribute names. Nested, they collide, because their uids overlap from `r1` and so do the event attribute names (`ATTRIBUTE_EVENT`): an event in the inner component can match the outer one's attribute names on its way up, and then runs whichever outer listener sits at the index it reads. `View#ensureUid` is public, so a copy bundled where it may end up nested overrides it to name its views with a prefix of its own (`converter1`, `converter2`, …), and the two sequences no longer meet.
 
 ```js
 Component.resetUid();

@@ -444,3 +444,31 @@ class Panel extends Component {
 ```
 
 Containers follow the same rule: returning a component tag and returning a built component both make one, but they count as different root templates, so a component must keep to one of them across renders.
+
+## Mounting
+
+`Component.mount(options, el)` creates a component, renders it, appends its element to `el` and hydrates it there. It starts a whole application, and it places any single component in any element, including one inside a page or an application built another way:
+
+```javascript
+App.mount({ model }, document.body);
+Timer.mount({ model }, document.getElementById('clock'));
+```
+
+Without an element, `mount(options)` only creates the component, as `new` does. `render()` then renders it in a detached fragment, and its element is yours to place: `sidebar.append(new Timer({ model }).render().el)`. The difference is when `onHydrate` runs: `mount` calls it once the element is in `el`, `render()` before it has been placed, so anything that needs the element in the document, such as measuring or focusing it, belongs to a component started with `mount`.
+
+Inside a template, a child is written as a component tag rather than built with `mount` or `new` (see [Component tags and built components](#component-tags-and-built-components)).
+
+`destroy()` stops the component's subscriptions, removes its listeners and destroys its children, but leaves its element in the DOM. Chain `removeElement()` to take it out: `timer.destroy().removeElement()`.
+
+On the server, a component renders to HTML with `toString()`. In the browser, `mount(options, el, true)` hydrates that markup instead of rendering it again:
+
+```javascript
+// Server: reset the component counter on every request.
+Component.resetUid();
+const html = `<!doctype html><html><body>${new App({ model })}</body></html>`;
+
+// Browser: hydrate the served markup.
+App.mount({ model }, document.body, true);
+```
+
+The browser has to render what the server rendered, with the same data and the same version of Rasti, and hydrate before creating any other component.
