@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Docs: new package description, README intro and key features.**
+- **Docs: mounting and hydration.** `docs/components.md` covers `Component.mount`, rendering without an element and hydrating server-rendered markup; the agent skill notes that hydration must come before building any other component.
+
 ## [5.0.0] - 2026-12-01
 
 ### Added
