@@ -1,6 +1,6 @@
 ---
 name: rasti
-description: Builds user interfaces with Rasti, the HTML-first JavaScript UI library — components written as template functions, subclasses or tagged templates, template interpolations, event handlers, lifecycle hooks, keyed recycling, models and server-side rendering. Use when writing, reviewing or debugging code that imports `rasti`, or when the user asks about Rasti components or models.
+description: Builds user interfaces with Rasti, a JavaScript UI library — components written as template functions, subclasses or tagged templates, template interpolations, event handlers, lifecycle hooks, keyed recycling, models and server-side rendering. Use when writing, reviewing or debugging code that imports `rasti`, or when the user asks about Rasti components or models.
 license: MIT
 metadata:
   version: "5.0.0"
@@ -560,6 +560,7 @@ App.mount({ model }, document.body, true);
 - `toString()` runs the constructor, `onCreate` and `template()`, children included. It subscribes to nothing, binds no events and never calls `onHydrate`, which runs only on the client.
 - Events fired before hydration, such as an image's `load` or `error`, are not replayed: check the element's state in `onHydrate` (`img.complete`).
 - Hydration finds elements by ids derived from `View.uid`, so the server resets the counter on every request (`Component.resetUid()`) and the client must render the same markup: same Rasti version and the same data (for example, a serialized model the client parses).
+- Hydrate before building any other component on the client: each one takes the next uid, so one built first shifts the ids and hydration throws `Hydration mismatch` in development.
 
 **Related API:** [`Component.mount`](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.0/docs/api.md#module_component_mount) · [`component.toString`](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.0/docs/api.md#module_component__tostring) · [`View.resetUid`](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.0/docs/api.md#module_view_resetuid)
 
@@ -637,7 +638,7 @@ App.mount({ model }, document.body, true);
 ## Additional Resources
 
 - **Full API Documentation**: [api.md](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.0/docs/api.md)
-- **Writing components**: [components.md](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.0/docs/components.md) — the three forms and which to use
+- **Writing components**: [components.md](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.0/docs/components.md) — the three forms and which to use, and mounting
 - **Architecture**: [architecture.md](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.0/docs/architecture.md) — render engine, recycling, SSR, development mode
 - **TypeScript**: [typescript.md](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.0/docs/typescript.md) — generics, helper types, declaration merging, known limitations
 - **GitHub Repository**: [8tentaculos/rasti](https://github.com/8tentaculos/rasti)
