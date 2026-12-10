@@ -11,7 +11,11 @@
 
 **Rasti is a simple JavaScript library for creating declarative user interfaces for the web.**
 
-Components are written in standard **tagged template literals**, with nothing to compile. The first render produces **HTML**. The browser's own parser turns it into DOM, and then Rasti **hydrates** it. When state changes, Rasti re-renders the template and patches only what changed in the real DOM. The same render runs on the server.
+Components are written in standard **tagged template literals**, with nothing to compile. The first render produces **HTML**: the browser's own parser turns it into DOM, and Rasti **hydrates** it.
+
+When state changes, the template re-renders and only what changed is patched in the real DOM.
+
+The same render runs on the server, and its HTML is hydrated in the browser.
 
 [![CI](https://github.com/8tentaculos/rasti/actions/workflows/ci.yml/badge.svg)](https://github.com/8tentaculos/rasti/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/rasti.svg)](https://www.npmjs.com/package/rasti)
