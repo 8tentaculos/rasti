@@ -27,8 +27,8 @@ The same render runs on the server, and its HTML is hydrated in the browser.
 ## Key Features
 
 - **No build step** — The code you write runs as is, wherever JavaScript runs: no compiler, no bundler. Load Rasti with an import map, a `<script>` tag or npm.
-- **Server-ready** — Components have a `toString()` method: drop one into any HTML string, `` `<body>${new App({ model })}</body>` ``, in a server response or a static build, and Rasti hydrates that markup later in the browser.
-- **Declarative** — Write components with tagged template literals. Child components are tags: `<${Link} href="${href}">${label}</${Link}>`. Event handlers are written inline: `onClick=${() => this.increment()}`.
+- **Server-ready** — Components have a `toString()` method: drop one into any HTML string, `` `<body>${new App({ model })}</body>` ``, in a server response or a static build. They are hydratable by design.
+- **Declarative** — Write templates as markup. Child components are tags: `<${Link} href="${href}">${label}</${Link}>`. Event handlers are written inline: `onClick=${() => this.increment()}`.
 - **Real DOM** — No virtual DOM, no shadow DOM, no synthetic events. Each component has its own element, `el`, a plain DOM node you can append anywhere, and its events are delegated from it.
 - **Updates in place** — A re-render compares interpolation values, not trees, and writes only what differs, so the nodes stay: focus, selection and input values survive. Keyed lists reuse their components; unkeyed lists are patched by position.
 - **Models, or anything that emits** — A component re-renders when its `model`, `state` or `props` change. A legacy Backbone model or a store of your own works too, as long as it emits `change`.
