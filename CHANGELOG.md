@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.0.1] - 2026-12-11
+
 ### Changed
 
 - **Docs: new package description, README intro and key features.**
@@ -510,7 +512,8 @@ Unlike views, which are render-agnostic, components have a specific set of rende
 
 * **BREAKING:** Removed emitter.emitAsync method.
 
-[unreleased]: https://github.com/8tentaculos/rasti/compare/v5.0.0...HEAD
+[unreleased]: https://github.com/8tentaculos/rasti/compare/v5.0.1...HEAD
+[5.0.1]: https://github.com/8tentaculos/rasti/compare/v5.0.0...v5.0.1
 [5.0.0]: https://github.com/8tentaculos/rasti/compare/v4.2.1...v5.0.0
 [4.2.1]: https://github.com/8tentaculos/rasti/compare/v4.2.0...v4.2.1
 [4.2.0]: https://github.com/8tentaculos/rasti/compare/v4.1.4...v4.2.0

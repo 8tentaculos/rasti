@@ -1,6 +1,6 @@
 {
     "name": "rasti",
-    "version": "5.0.0",
+    "version": "5.0.1",
     "description": "A simple JavaScript library for creating declarative user interfaces for the web",
     "type": "module",
     "main": "./dist/esm/index.js",
