@@ -11,7 +11,11 @@
 
 **Rasti is a simple JavaScript library for creating declarative user interfaces for the web.**
 
-Components are written in standard **tagged template literals**, with nothing to compile. The first render produces **HTML**. The browser's own parser turns it into DOM, and then Rasti **hydrates** it. When state changes, Rasti re-renders the template and patches only what changed in the real DOM. The same render runs on the server.
+Components are written in standard **tagged template literals**, with nothing to compile. The first render produces **HTML**: the browser's own parser turns it into DOM, and Rasti **hydrates** it.
+
+When state changes, the template re-renders and only what changed is patched in the real DOM.
+
+The same render runs on the server, and its HTML is hydrated in the browser.
 
 [![CI](https://github.com/8tentaculos/rasti/actions/workflows/ci.yml/badge.svg)](https://github.com/8tentaculos/rasti/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/rasti.svg)](https://www.npmjs.com/package/rasti)
@@ -23,8 +27,8 @@ Components are written in standard **tagged template literals**, with nothing to
 ## Key Features
 
 - **No build step** — The code you write runs as is, wherever JavaScript runs: no compiler, no bundler. Load Rasti with an import map, a `<script>` tag or npm.
-- **Server-ready** — Components have a `toString()` method: drop one into any HTML string, `` `<body>${new App({ model })}</body>` ``, in a server response or a static build, and Rasti hydrates that markup later in the browser.
-- **Declarative** — Write components with tagged template literals. Child components are tags: `<${Link} href="${href}">${label}</${Link}>`. Event handlers are written inline: `onClick=${() => this.increment()}`.
+- **Server-ready** — Components have a `toString()` method: drop one into any HTML string, `` `<body>${new App({ model })}</body>` ``, in a server response or a static build. They are hydratable by design.
+- **Declarative** — Write templates as markup. Child components are tags: `<${Link} href="${href}">${label}</${Link}>`. Event handlers are written inline: `onClick=${() => this.increment()}`.
 - **Real DOM** — No virtual DOM, no shadow DOM, no synthetic events. Each component has its own element, `el`, a plain DOM node you can append anywhere, and its events are delegated from it.
 - **Updates in place** — A re-render compares interpolation values, not trees, and writes only what differs, so the nodes stay: focus, selection and input values survive. Keyed lists reuse their components; unkeyed lists are patched by position.
 - **Models, or anything that emits** — A component re-renders when its `model`, `state` or `props` change. A legacy Backbone model or a store of your own works too, as long as it emits `change`.
