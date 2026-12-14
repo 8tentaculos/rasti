@@ -198,7 +198,7 @@ Filter.mount({ items : ['Model', 'View', 'Component', 'Emitter'] }, document.bod
 
 ### Writing components
 
-A component renders from its **`template()` method**, which returns a **partial** built with `html` (an alias of `partial`). For short presentational components like `Timer`, `Link` and `Navigation`, pass `Component.create` a template function: it becomes `template()` and receives the component as its argument. When the component has methods or state, as `Main` and `Filter` do, write a subclass that defines `template()` next to them. `create` also takes a tagged template, the main form up to Rasti 4: its interpolations are defined once, with the declaration, so dynamic values have to be functions, which pays off in a few specific cases. The three forms, how they differ and when to use each are in [Writing components](/docs/components.md).
+A component renders from its **`template()` method**, which returns a **partial** built with `html` (an alias of `partial`). For short presentational components like `Timer`, `Link` and `Navigation`, pass `Component.create` a template function: it becomes `template()`, and like a function interpolation it is called bound to the component and with the component as its argument. A `function` can read `this`; an arrow function, which has no `this` of its own, destructures the argument instead, as the three above do. When the component has methods or state, as `Main` and `Filter` do, write a subclass that defines `template()` next to them. `create` also takes a tagged template, the main form up to Rasti 4: its interpolations are defined once, with the declaration, so dynamic values have to be functions, which pays off in a few specific cases. The three forms, how they differ and when to use each are in [Writing components](/docs/components.md).
 
 ## Scaffolding a New Project
 
@@ -212,8 +212,10 @@ npm create rasti
 npm create rasti my-app
 
 # Server-side rendering with routing and Tailwind CSS
-npm create rasti my-app --ssr --router --tailwind
+npm create rasti my-app -- --ssr --router --tailwind
 ```
+
+npm needs the `--` to pass the options on to `create-rasti`; without it they are dropped silently.
 
 Available options include:
 
@@ -221,14 +223,13 @@ Available options include:
 - **Styling** — Plain CSS (default), Tailwind CSS (`--tailwind`), or CSSFUN with light/dark theme support (`--cssfun`).
 - **Routing** (`--router`) — A small universal router built on `path-to-regexp`.
 - **Icons** (`--icons`) — Generate **Rasti** components from popular SVG icon sets (heroicons, akar-icons, feathericon, pixelarticons, and more).
+- **TypeScript** (`--ts`) — Write the app in TypeScript, with strict type checking, in any template.
 
 See the [`create-rasti` repository](https://github.com/8tentaculos/create-rasti) for the full list of templates and options.
 
 ## Example
 
 To see how **Rasti**'s API and architecture come together in a small app, explore the sample **TODO application** in the [example folder](https://github.com/8tentaculos/rasti/tree/master/example/todo) of the **Rasti** [GitHub repository](https://github.com/8tentaculos/rasti). It's a concise, self-contained reference for understanding how models, views, and components fit together in a simple application. Try it live [here](https://rasti.js.org/example/todo/index.html).
-
-To scaffold a real-world project, use [`create-rasti`](#scaffolding-a-new-project).
 
 ## Documentation
 
@@ -240,7 +241,7 @@ To scaffold a real-world project, use [`create-rasti`](#scaffolding-a-new-projec
 
 ## TypeScript
 
-**Rasti** ships with TypeScript declarations out of the box. The types are bundled in the package and resolved automatically. How to type components, models and template interpolations is in the [TypeScript guide](/docs/typescript.md).
+**Rasti** ships with TypeScript declarations out of the box. The types are bundled in the package and resolved automatically. How to type components, models and template interpolations is in the [TypeScript guide](/docs/typescript.md). To start a TypeScript project, run `npm create rasti my-app -- --ts`.
 
 ## Changelog
 
