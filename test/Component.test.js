@@ -35,7 +35,7 @@ describe('Component', () => {
         });
 
         it('must be instantiated with new on existing element', () => {
-            document.body.innerHTML = `<div id="test-node" ${Constants.ATTRIBUTE_ELEMENT}="r1-1"></div>`;
+            document.body.innerHTML = `<div id="test-node" ${Constants.ATTRIBUTE_ELEMENT}></div>`;
             const c = new Component({ el : document.getElementById('test-node') });
             expect(c.render().el.id).to.be.equal('test-node');
         });
@@ -124,19 +124,19 @@ describe('Component', () => {
     describe('Template creation', () => {
         it('must be created with a self enclosed tag', () => {
             const c = Component.create`<input id="test-node" type="text" />`.mount({}, document.body);
-            expect(c.toString()).to.be.equal(`<input id="test-node" type="text" ${Constants.ATTRIBUTE_ELEMENT}="r1-1" />`);
+            expect(c.toString()).to.be.equal(`<input id="test-node" type="text" ${Constants.ATTRIBUTE_ELEMENT} />`);
             expect(document.getElementById('test-node')).to.exist;
         });
 
         it('must be created with a function tag', () => {
             const c = Component.create`<${() => 'div'} id="test-node"><span></span></${() => 'div'}>`.mount({}, document.body);
-            expect(c.toString()).to.be.equal(`<div id="test-node" ${Constants.ATTRIBUTE_ELEMENT}="r1-1"><span></span></div>`);
+            expect(c.toString()).to.be.equal(`<div id="test-node" ${Constants.ATTRIBUTE_ELEMENT}><span></span></div>`);
             expect(document.getElementById('test-node')).to.exist;
         });
 
         it('must be created with a function tag with self enclosed tag', () => {
             const c = Component.create`<${() => 'input'} id="test-node" type="text" />`.mount({}, document.body);
-            expect(c.toString()).to.be.equal(`<input id="test-node" type="text" ${Constants.ATTRIBUTE_ELEMENT}="r1-1" />`);
+            expect(c.toString()).to.be.equal(`<input id="test-node" type="text" ${Constants.ATTRIBUTE_ELEMENT} />`);
             expect(document.getElementById('test-node')).to.exist;
         });
 
@@ -164,9 +164,9 @@ describe('Component', () => {
         it('must serialize the tag ending as written in the template', () => {
             const c = Component.create`<div id="test-node"><input value="${() => 'a'}"><img alt="${() => 'b'}"/></div>`.mount();
             expect(c.toString()).to.be.equal(
-                `<div id="test-node" ${Constants.ATTRIBUTE_ELEMENT}="r1-1">` +
-                `<input value="a" ${Constants.ATTRIBUTE_ELEMENT}="r1-2">` +
-                `<img alt="b" ${Constants.ATTRIBUTE_ELEMENT}="r1-3"/>` +
+                `<div id="test-node" ${Constants.ATTRIBUTE_ELEMENT}>` +
+                `<input value="a" ${Constants.ATTRIBUTE_ELEMENT}>` +
+                `<img alt="b" ${Constants.ATTRIBUTE_ELEMENT}/>` +
                 '</div>'
             );
         });
@@ -179,14 +179,14 @@ describe('Component', () => {
         it('must serialize literal values holding quotes and `>` without corruption', () => {
             const c = Component.create`<div id="test-node" data-json='{"a":1}' title="x > y" alt="${() => 'ok'}">t</div>`.mount();
             expect(c.toString()).to.be.equal(
-                `<div id="test-node" data-json="{&quot;a&quot;:1}" title="x > y" alt="ok" ${Constants.ATTRIBUTE_ELEMENT}="r1-1">t</div>`
+                `<div id="test-node" data-json="{&quot;a&quot;:1}" title="x > y" alt="ok" ${Constants.ATTRIBUTE_ELEMENT}>t</div>`
             );
         });
 
         it('must serialize root literal attributes holding `>` without dynamic ones', () => {
             const c = Component.create`<div id="test-node" title="x > y">t</div>`.mount();
             expect(c.toString()).to.be.equal(
-                `<div id="test-node" title="x > y" ${Constants.ATTRIBUTE_ELEMENT}="r1-1">t</div>`
+                `<div id="test-node" title="x > y" ${Constants.ATTRIBUTE_ELEMENT}>t</div>`
             );
         });
 
@@ -216,7 +216,7 @@ describe('Component', () => {
             // A mixed value is plain text, so its `&` serializes escaped; the DOM
             // receives the composed string as written.
             const c = Component.create`<a id="test-node" href="/s?a=1&b=${() => 2}">x</a>`.mount();
-            expect(c.toString()).to.be.equal(`<a id="test-node" href="/s?a=1&amp;b=2" ${Constants.ATTRIBUTE_ELEMENT}="r1-1">x</a>`);
+            expect(c.toString()).to.be.equal(`<a id="test-node" href="/s?a=1&amp;b=2" ${Constants.ATTRIBUTE_ELEMENT}>x</a>`);
         });
 
         it('must coerce nullish and boolean parts to the empty string', () => {
@@ -543,9 +543,9 @@ describe('Component', () => {
 
             expect(c.children[0].options.color).to.be.equal('primary');
             expect(document.querySelector('button').innerHTML).to.be.equal(
-                `<!--${Constants.MARKER_START('r2-1')}-->` +
-                    `<!--${Constants.MARKER_START('r1-1')}-->click me<!--${Constants.MARKER_END('r1-1')}-->` +
-                `<!--${Constants.MARKER_END('r2-1')}-->`
+                `<!--${Constants.MARKER_START}-->` +
+                    `<!--${Constants.MARKER_START}-->click me<!--${Constants.MARKER_END}-->` +
+                `<!--${Constants.MARKER_END}-->`
             );
         });
 
@@ -710,11 +710,11 @@ describe('Component', () => {
                 model : new Model({ count : 0 }),
             }, document.body);
 
-            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START('r1-1')}-->0<!--${Constants.MARKER_END('r1-1')}-->`);
+            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START}-->0<!--${Constants.MARKER_END}-->`);
 
             c.model.count = 1;
 
-            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START('r1-1')}-->1<!--${Constants.MARKER_END('r1-1')}-->`);
+            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START}-->1<!--${Constants.MARKER_END}-->`);
         });
 
         it('must handle attributes', () => {
@@ -838,22 +838,22 @@ describe('Component', () => {
         it('must render true and false attributes', () => {
             expect(
                 Component.create`<input id="test-node" disabled="${() => false}" />`.mount().toString()
-            ).to.be.equal(`<input id="test-node" ${Constants.ATTRIBUTE_ELEMENT}="r1-1" />`);
+            ).to.be.equal(`<input id="test-node" ${Constants.ATTRIBUTE_ELEMENT} />`);
 
             expect(
                 Component.create`<input id="test-node" disabled="${() => true}" />`.mount().toString()
-            ).to.be.equal(`<input id="test-node" disabled ${Constants.ATTRIBUTE_ELEMENT}="r2-1" />`);
+            ).to.be.equal(`<input id="test-node" disabled ${Constants.ATTRIBUTE_ELEMENT} />`);
         });
 
         it('must leave out null and undefined attributes', () => {
             expect(
                 Component.create`<input id="test-node" title="${() => null}" placeholder="${() => undefined}" />`.mount().toString()
-            ).to.be.equal(`<input id="test-node" ${Constants.ATTRIBUTE_ELEMENT}="r1-1" />`);
+            ).to.be.equal(`<input id="test-node" ${Constants.ATTRIBUTE_ELEMENT} />`);
 
             // An empty string is a value, and keeps the attribute.
             expect(
                 Component.create`<input id="test-node" title="${() => ''}" />`.mount().toString()
-            ).to.be.equal(`<input id="test-node" title="" ${Constants.ATTRIBUTE_ELEMENT}="r2-1" />`);
+            ).to.be.equal(`<input id="test-node" title="" ${Constants.ATTRIBUTE_ELEMENT} />`);
         });
 
         it('must leave out null and undefined attributes from a spread and from the component attributes', () => {
@@ -1033,11 +1033,11 @@ describe('Component', () => {
         it('must remove true and false placeholders', () => {
             expect(
                 Component.create`<div id="test-node">${() => true}</div>`.mount().toString()
-            ).to.be.equal(`<div id="test-node" ${Constants.ATTRIBUTE_ELEMENT}="r1-1"><!--${Constants.MARKER_START('r1-1')}--><!--${Constants.MARKER_END('r1-1')}--></div>`);
+            ).to.be.equal(`<div id="test-node" ${Constants.ATTRIBUTE_ELEMENT}><!--${Constants.MARKER_START}--><!--${Constants.MARKER_END}--></div>`);
 
             expect(
                 Component.create`<div id="test-node">${() => false}</div>`.mount().toString()
-            ).to.be.equal(`<div id="test-node" ${Constants.ATTRIBUTE_ELEMENT}="r2-1"><!--${Constants.MARKER_START('r2-1')}--><!--${Constants.MARKER_END('r2-1')}--></div>`);
+            ).to.be.equal(`<div id="test-node" ${Constants.ATTRIBUTE_ELEMENT}><!--${Constants.MARKER_START}--><!--${Constants.MARKER_END}--></div>`);
         });
 
         it('must render nullish and boolean content as empty strings', () => {
@@ -1218,16 +1218,16 @@ describe('Component', () => {
                 <div id="test-node">${({ model }) => model.count}${({ state }) => state.count}</div>
             `.mount({ model : new Model({ count : 0 }), state : new CustomModel({ count : 0 }) }, document.body);
 
-            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START('r1-1')}-->0<!--${Constants.MARKER_END('r1-1')}--><!--${Constants.MARKER_START('r1-2')}-->0<!--${Constants.MARKER_END('r1-2')}-->`);
+            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START}-->0<!--${Constants.MARKER_END}--><!--${Constants.MARKER_START}-->0<!--${Constants.MARKER_END}-->`);
 
             c.model.count = 1;
             c.state.count = 1;
-            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START('r1-1')}-->1<!--${Constants.MARKER_END('r1-1')}--><!--${Constants.MARKER_START('r1-2')}-->1<!--${Constants.MARKER_END('r1-2')}-->`);
+            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START}-->1<!--${Constants.MARKER_END}--><!--${Constants.MARKER_START}-->1<!--${Constants.MARKER_END}-->`);
 
             c.destroy();
             c.model.count = 2;
             c.state.count = 2;
-            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START('r1-1')}-->1<!--${Constants.MARKER_END('r1-1')}--><!--${Constants.MARKER_START('r1-2')}-->1<!--${Constants.MARKER_END('r1-2')}-->`);
+            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START}-->1<!--${Constants.MARKER_END}--><!--${Constants.MARKER_START}-->1<!--${Constants.MARKER_END}-->`);
         });
 
         it('must re render and destroy children', () => {
@@ -1238,13 +1238,13 @@ describe('Component', () => {
 
             const child = c.children[0];
             expect(document.querySelector('button')).to.be.equal(c.children[0].el);
-            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START('r1-1')}--><button ${Constants.ATTRIBUTE_ELEMENT}="r2-1">click me</button><!--${Constants.MARKER_END('r1-1')}-->`);
+            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START}--><button ${Constants.ATTRIBUTE_ELEMENT}="">click me</button><!--${Constants.MARKER_END}-->`);
 
             c.model.count = 1;
 
             expect(c.children[0]).not.to.be.equal(child);
             expect(document.querySelector('button')).to.be.equal(c.children[0].el);
-            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START('r1-1')}--><button ${Constants.ATTRIBUTE_ELEMENT}="r3-1">click me</button><!--${Constants.MARKER_END('r1-1')}-->`);
+            expect(document.getElementById('test-node').innerHTML).to.be.equal(`<!--${Constants.MARKER_START}--><button ${Constants.ATTRIBUTE_ELEMENT}="">click me</button><!--${Constants.MARKER_END}-->`);
         });
 
         it('must re render and recycle children with key', () => {
@@ -1262,7 +1262,10 @@ describe('Component', () => {
         });
 
         it('must hydrate existing dom', () => {
-            document.body.innerHTML = `<div ${Constants.ATTRIBUTE_ELEMENT}="r1-1"><button ${Constants.ATTRIBUTE_ELEMENT}="r2-1">click me</button></div>`;
+            document.body.innerHTML =
+                `<div ${Constants.ATTRIBUTE_ELEMENT}><!--${Constants.MARKER_START}-->` +
+                `<button ${Constants.ATTRIBUTE_ELEMENT}>click me</button>` +
+                `<!--${Constants.MARKER_END}--></div>`;
 
             const Button = Component.create`<button>click me</button>`;
             const Main = Component.create`<div>${() => Button.mount()}</div>`;
@@ -2155,14 +2158,14 @@ describe('Component', () => {
             const c1 = OkButton.mount({}, document.body);
             const c2 = CancelButton.mount({ cancel : true }, document.body);
 
-            expect(document.querySelectorAll('button')[0].innerHTML).to.be.equal(`<!--${Constants.MARKER_START('r2-1')}-->ok<!--${Constants.MARKER_END('r2-1')}-->`);
+            expect(document.querySelectorAll('button')[0].innerHTML).to.be.equal(`<!--${Constants.MARKER_START}-->ok<!--${Constants.MARKER_END}-->`);
             expect(c1.el).to.be.equal(c1.children[0].el);
             expect(c1.children[0].options.color).to.be.equal('primary');
 
             expect(document.querySelectorAll('button')[1].innerHTML).to.be.equal(
-                `<!--${Constants.MARKER_START('r4-1')}-->` +
-                    `<!--${Constants.MARKER_START('r3-1')}-->cancel<!--${Constants.MARKER_END('r3-1')}-->` +
-                `<!--${Constants.MARKER_END('r4-1')}-->`
+                `<!--${Constants.MARKER_START}-->` +
+                    `<!--${Constants.MARKER_START}-->cancel<!--${Constants.MARKER_END}-->` +
+                `<!--${Constants.MARKER_END}-->`
             );
             expect(c2.el).to.be.equal(c2.children[0].el);
             expect(c2.children[0].options.color).to.be.equal('secondary');
@@ -2170,13 +2173,13 @@ describe('Component', () => {
             c1.render();
             c2.render();
 
-            expect(document.querySelectorAll('button')[0].innerHTML).to.be.equal(`<!--${Constants.MARKER_START('r2-1')}-->ok<!--${Constants.MARKER_END('r2-1')}-->`);
+            expect(document.querySelectorAll('button')[0].innerHTML).to.be.equal(`<!--${Constants.MARKER_START}-->ok<!--${Constants.MARKER_END}-->`);
             expect(c1.el).to.be.equal(c1.children[0].el);
 
             expect(document.querySelectorAll('button')[1].innerHTML).to.be.equal(
-                `<!--${Constants.MARKER_START('r4-1')}-->` +
-                    `<!--${Constants.MARKER_START('r3-1')}-->cancel<!--${Constants.MARKER_END('r3-1')}-->` +
-                `<!--${Constants.MARKER_END('r4-1')}-->`
+                `<!--${Constants.MARKER_START}-->` +
+                    `<!--${Constants.MARKER_START}-->cancel<!--${Constants.MARKER_END}-->` +
+                `<!--${Constants.MARKER_END}-->`
             );
             expect(c2.el).to.be.equal(c2.children[0].el);
         });
@@ -3338,7 +3341,7 @@ describe('Component', () => {
                 <div id="test-node-1">${self => self.partial`<div>${({ options }) => options && Button.mount()}</div>`}</div>
             `.mount({}, document.body);
 
-            expect(document.getElementById('test-node-1').innerHTML).to.be.equal(`<!--${Constants.MARKER_START('r1-1')}--><div ${Constants.ATTRIBUTE_ELEMENT}="r1-2"><!--${Constants.MARKER_START('r1-2')}--><button ${Constants.ATTRIBUTE_ELEMENT}="r2-1">click me</button><!--${Constants.MARKER_END('r1-2')}--></div><!--${Constants.MARKER_END('r1-1')}-->`);
+            expect(document.getElementById('test-node-1').innerHTML).to.be.equal(`<!--${Constants.MARKER_START}--><div ${Constants.ATTRIBUTE_ELEMENT}=""><!--${Constants.MARKER_START}--><button ${Constants.ATTRIBUTE_ELEMENT}="">click me</button><!--${Constants.MARKER_END}--></div><!--${Constants.MARKER_END}-->`);
             expect(c1.children[0].el).to.be.equal(document.querySelector('button'));
 
             const c2 = Component.create`
@@ -3366,9 +3369,9 @@ describe('Component', () => {
             expect(c4.children.length).to.be.equal(1);
             expect(c4.children[0].el).to.be.equal(document.querySelector('#test-node-4 div button'));
             expect(document.querySelector('#test-node-4 div button').innerHTML).to.be.equal(
-                `<!--${Constants.MARKER_START('r10-1')}-->` +
-                    `<!--${Constants.MARKER_START('r9-2')}-->ok<!--${Constants.MARKER_END('r9-2')}-->` +
-                `<!--${Constants.MARKER_END('r10-1')}-->`
+                `<!--${Constants.MARKER_START}-->` +
+                    `<!--${Constants.MARKER_START}-->ok<!--${Constants.MARKER_END}-->` +
+                `<!--${Constants.MARKER_END}-->`
             );
         });
 
@@ -4599,7 +4602,7 @@ describe('Component', () => {
 
         // Server-side rendering: toString() produces deterministic uids. After resetUid()
         // the client rebuilds the same uids and hydrates over the live document, matching
-        // each element (root and child) by its data-rst-el attribute.
+        // the elements in document order, from the root that carries its uid.
         it('must hydrate server-rendered markup with matching uids', () => {
             const Button = Component.create`<button>click me</button>`;
             const Main = Component.create`<div>${() => Button.mount()}</div>`;
@@ -4608,10 +4611,10 @@ describe('Component', () => {
             Component.resetUid();
             const serverHtml = Main.mount({}).toString();
             expect(serverHtml).to.be.equal(
-                `<div ${Constants.ATTRIBUTE_ELEMENT}="r1-1">` +
-                `<!--${Constants.MARKER_START('r1-1')}-->` +
-                `<button ${Constants.ATTRIBUTE_ELEMENT}="r2-1">click me</button>` +
-                `<!--${Constants.MARKER_END('r1-1')}-->` +
+                `<div ${Constants.ATTRIBUTE_ELEMENT}>` +
+                `<!--${Constants.MARKER_START}-->` +
+                `<button ${Constants.ATTRIBUTE_ELEMENT}>click me</button>` +
+                `<!--${Constants.MARKER_END}-->` +
                 '</div>'
             );
 
@@ -4630,35 +4633,209 @@ describe('Component', () => {
 
             // An element the client's template writes but the markup does not hold: the
             // walk runs out before the slot that wrote it.
-            document.body.innerHTML = `<div ${Constants.ATTRIBUTE_ELEMENT}="r1-1"></div>`;
+            document.body.innerHTML = `<div ${Constants.ATTRIBUTE_ELEMENT}></div>`;
             Component.resetUid();
             expect(() => Main.mount({}, document.body, true)).to.throw(/Hydration mismatch/);
 
             // An element the markup holds but the template does not write: every slot
             // after it would take the node of the one before.
             document.body.innerHTML =
-                `<div ${Constants.ATTRIBUTE_ELEMENT}="r1-1">` +
-                `<p ${Constants.ATTRIBUTE_ELEMENT}="r1-9"></p>` +
-                `<span ${Constants.ATTRIBUTE_ELEMENT}="r1-2"></span>` +
+                `<div ${Constants.ATTRIBUTE_ELEMENT}>` +
+                `<p ${Constants.ATTRIBUTE_ELEMENT}></p>` +
+                `<span ${Constants.ATTRIBUTE_ELEMENT}></span>` +
                 '</div>';
             Component.resetUid();
             expect(() => Main.mount({}, document.body, true)).to.throw(/Hydration mismatch/);
 
-            // An element of another tag in the same position: ids count position, so it
-            // carries the id the slot expects, and only the tag tells them apart.
+            // An element of another tag in the same position: only the tag tells them apart.
             document.body.innerHTML =
-                `<div ${Constants.ATTRIBUTE_ELEMENT}="r1-1">` +
-                `<em class="a" ${Constants.ATTRIBUTE_ELEMENT}="r1-2"></em>` +
+                `<div ${Constants.ATTRIBUTE_ELEMENT}>` +
+                `<em class="a" ${Constants.ATTRIBUTE_ELEMENT}></em>` +
                 '</div>';
             Component.resetUid();
-            expect(() => Main.mount({}, document.body, true)).to.throw(/in the place of <span> "r1-2" it found <em> "r1-2"/);
+            expect(() => Main.mount({}, document.body, true)).to.throw(/in the place of <span> it found <em>/);
+        });
+
+        it('must hydrate served markup built under other uids', () => {
+            // Event attributes name the uid of the component delegating them: the served
+            // ones are renamed to the client's, so neither the server's counter nor what
+            // the client built before hydrating matters.
+            let clicks = 0;
+            const Button = Component.create`<button onClick=${() => clicks++}>ok</button>`;
+            const Main = Component.create`<div><${Button} /></div>`;
+
+            const serverHtml = Main.mount({}).toString();
+            document.body.innerHTML = serverHtml;
+            Component.resetUid();
+            Component.mount({});
+            const main = Main.mount({}, document.body, true);
+
+            const button = document.querySelector('button');
+            const events = Array.from(button.attributes, ({ name }) => name).filter(name => name.startsWith('data-rst-on-'));
+            expect(events).to.be.deep.equal([`data-rst-on-0-${main.children[0].uid}`]);
+            button.click();
+            expect(clicks).to.be.equal(1);
+        });
+
+        describe('served markup against a fresh render', () => {
+            // A template exercising every kind of slot is served, hydrated and updated
+            // step by step, next to the same template rendered in the browser: both must
+            // hold the same markup and fire the same handlers at every step.
+            const log = [];
+            const Item = Component.create`
+                <li class="${({ props }) => props.active ? 'on' : ''}" onClick=${function() { log.push(`item:${this.props.id}`); }} onMouseover=${function() { log.push(`over:${this.props.id}`); }}>${({ props }) => props.id}${({ props }) => props.active ? null : '!'}</li>
+            `;
+            const Box = Component.create`<section onClick=${() => log.push('box')}>${({ props }) => props.renderChildren()}</section>`;
+            const Yes = Component.create`<em onClick=${() => log.push('em')}>yes</em>`;
+            const No = Component.create`<strong>no</strong>`;
+            const Switch = Component.create`${({ props }) => props.flag ? Yes.mount() : No.mount()}`;
+            const Page = Component.create`
+                <main title="${({ model }) => model.title}">
+                    <h1 onClick=${() => log.push('h1')} onInput=${() => log.push('h1:input')}>${({ model }) => model.title}</h1>
+                    <!-- a comment of the template -->
+                    ${({ model }) => model.show ? Component.markAsSafeHTML('<i>safe</i>') : null}
+                    <ul>${({ model, partial }) => model.items.map(id => partial`<${Item} key="${id}" id="${id}" active="${model.selected === id}" />`)}</ul>
+                    <ol>${({ model }) => model.items.map(id => Item.mount({ key : id, id, active : false }))}</ol>
+                    <${Box}><button onClick=${({ model }) => () => log.push(`button:${model.title}`)}>${({ model }) => model.count}</button>${({ model }) => model.flag && 'tail'}</${Box}>
+                    <${Switch} flag="${({ model }) => model.flag}" />
+                    ${({ model, partial }) => model.flag ? partial`<p>${model.count}<b>${model.title}</b></p>` : false}
+                    <table>${({ model, partial }) => model.items.map(id => partial`<tr><td>${id}</td></tr>`)}</table>
+                </main>
+            `;
+            const initial = () => ({ title : 'T', show : true, items : ['a', 'b', 'c'], selected : 'b', count : 1, flag : true });
+            const steps = [
+                model => { model.title = 'U'; },
+                model => { model.items = ['c', 'a', 'd']; model.selected = 'd'; },
+                model => { model.flag = false; model.show = false; },
+                model => { model.count = 2; model.flag = true; model.items = []; },
+                model => { model.items = ['x', 'y']; model.title = 'V'; }
+            ];
+            // The markup without the event attributes, whose uids differ by design.
+            const markup = el => el.innerHTML.replace(/ data-rst-on-[^=]+="[^"]*"/g, '');
+            const fire = el => {
+                log.length = 0;
+                el.querySelectorAll('li, h1, button, em, section').forEach(node => node.dispatchEvent(new MouseEvent('click', { bubbles : true })));
+                el.querySelector('h1').dispatchEvent(new Event('input', { bubbles : true }));
+                el.querySelectorAll('li').forEach(node => node.dispatchEvent(new MouseEvent('mouseover', { bubbles : true })));
+                return log.slice();
+            };
+            const compare = (served) => {
+                const servedEl = document.createElement('div');
+                const freshEl = document.createElement('div');
+                document.body.append(servedEl, freshEl);
+                servedEl.innerHTML = served;
+                const servedModel = new Model(initial());
+                const freshModel = new Model(initial());
+                Page.mount({ model : servedModel }, servedEl, true);
+                Page.mount({ model : freshModel }, freshEl);
+
+                expect(markup(servedEl)).to.be.equal(markup(freshEl));
+                expect(fire(servedEl)).to.have.lengthOf(17).and.to.deep.equal(fire(freshEl));
+                steps.forEach((step, i) => {
+                    step(servedModel);
+                    step(freshModel);
+                    expect(markup(servedEl), `step ${i}`).to.be.equal(markup(freshEl));
+                    expect(fire(servedEl), `step ${i}`).to.deep.equal(fire(freshEl));
+                });
+            };
+
+            it('must hydrate and update like a fresh render, whatever the uids', () => {
+                Component.mount({});
+                const served = Page.mount({ model : new Model(initial()) }).toString();
+                Component.mount({});
+                compare(served);
+            });
+
+            it('must not fire a client ancestor named by a served event attribute', () => {
+                // Served from r1 and hydrated from r2: each served attribute names the uid
+                // the client gives the component around it.
+                Component.resetUid();
+                const served = Page.mount({ model : new Model(initial()) }).toString();
+                Component.resetUid();
+                Component.mount({});
+                compare(served);
+            });
+        });
+
+        it('must hydrate components in any order when each is given its root', () => {
+            let clicks = '';
+            const Button = Component.create`<button onClick=${function() { clicks += this.props.label; }}>${({ props }) => props.label}</button>`;
+            const Nav = Component.create`<nav><${Button} label="${({ props }) => props.label}" /></nav>`;
+
+            document.body.innerHTML = ['a', 'b'].map(label => Nav.mount({ label }).toString()).join('');
+            const [a, b] = document.querySelectorAll('nav');
+            Nav.mount({ label : 'b' }, b, true);
+            Nav.mount({ label : 'a' }, a, true);
+
+            document.querySelectorAll('button').forEach(button => button.click());
+            expect(clicks).to.be.equal('ab');
+        });
+
+        it('must hydrate the components served into one container in order', () => {
+            // Each hydration takes the next served root, as mounting appends them.
+            let clicks = 0;
+            const Button = Component.create`<button onClick=${() => clicks++}>${({ props }) => props.label}</button>`;
+            const Nav = Component.create`<nav><${Button} label="nav" /></nav>`;
+            const Wrap = Component.create`<${Button} label="wrap" />`;
+
+            Component.resetUid();
+            const html = [Nav, Wrap, Nav].map(C => C.mount({}).toString()).join('');
+            document.body.innerHTML = `<p>static</p>${html}<script></script>`;
+
+            Component.resetUid();
+            const nav = Nav.mount({}, document.body, true);
+            const wrap = Wrap.mount({}, document.body, true);
+            const last = Nav.mount({}, document.body, true);
+
+            const navs = document.querySelectorAll('nav');
+            expect(nav.el).to.be.equal(navs[0]);
+            expect(wrap.el).to.be.equal(document.querySelector('body > button'));
+            expect(last.el).to.be.equal(navs[1]);
+            document.querySelectorAll('button').forEach(button => button.click());
+            expect(clicks).to.be.equal(3);
+        });
+
+        it('must not hydrate into a container a root already hydrated through el', () => {
+            // The `el` given is a wrapper: the root taken is the one hydrated inside it.
+            const Main = Component.create`<div class="${({ props }) => props.name}"></div>`;
+
+            const [htmlA, htmlB] = ['a', 'b'].map(name => Main.mount({ name }).toString());
+            document.body.innerHTML = `<section>${htmlA}</section>${htmlB}`;
+            const a = Main.mount({ name : 'a', el : document.querySelector('section') });
+            const b = Main.mount({ name : 'b' }, document.body, true);
+
+            expect(a.el).to.be.equal(document.querySelector('.a'));
+            expect(b.el).to.be.equal(document.querySelector('.b'));
+        });
+
+        it('must hydrate a component whose root is wrapped in static markup', () => {
+            const Main = Component.create`<div class="${() => 'main'}"></div>`;
+
+            document.body.innerHTML = `<header></header><main>${Main.mount({}).toString()}</main>`;
+            const main = Main.mount({}, document.body, true);
+
+            expect(main.el).to.be.equal(document.querySelector('.main'));
+        });
+
+        it('must hydrate in order the components served wrapped in static markup', () => {
+            // The container sits inside other served markup, and each root in a wrapper.
+            const Main = Component.create`<div class="${({ props }) => props.name}"></div>`;
+
+            const html = ['a', 'b'].map(name => `<section>${Main.mount({ name }).toString()}</section>`).join('');
+            document.body.innerHTML = `<main ${Constants.ATTRIBUTE_ELEMENT}><article>${html}</article></main>`;
+            const container = document.querySelector('article');
+            const a = Main.mount({ name : 'a' }, container, true);
+            const b = Main.mount({ name : 'b' }, container, true);
+
+            expect(a.el).to.be.equal(document.querySelector('.a'));
+            expect(b.el).to.be.equal(document.querySelector('.b'));
         });
 
         it('must hydrate an element whose tag is an expression without checking it', () => {
-            // A dynamic tag is only known at render time, so the slot compares the id alone.
+            // A dynamic tag is only known at render time, so the slot takes the element as is.
             const Main = Component.create`<${'section'} class="${() => 'a'}"></${'section'}>`;
 
-            document.body.innerHTML = `<section class="a" ${Constants.ATTRIBUTE_ELEMENT}="r1-1"></section>`;
+            document.body.innerHTML = `<section class="a" ${Constants.ATTRIBUTE_ELEMENT}></section>`;
             Component.resetUid();
             const main = Main.mount({}, document.body, true);
 
@@ -4676,7 +4853,7 @@ describe('Component', () => {
             Component.resetUid();
             const serverHtml = Main.mount({}).toString();
             document.body.innerHTML =
-                `<p>outside</p>${serverHtml}<!--${Constants.MARKER_END('r1-1')}-->`;
+                `<p>outside</p>${serverHtml}<!--${Constants.MARKER_END}-->`;
 
             Component.resetUid();
             const client = Main.mount({}, document.body, true);
@@ -4688,8 +4865,8 @@ describe('Component', () => {
             expect(document.querySelector('p')).to.exist;
         });
 
-        // A container renders no element of its own, so what gets indexed is the element
-        // of the child it adopts, resolved through the root partial before hydration.
+        // A container renders no element of its own, and the child whose element it
+        // adopts has a parent, so no uid is written: the whole container is indexed.
         it('must index the adopted element when hydrating a container into a container', () => {
             let label = 'a';
             const Child = Component.create`<button>${() => label}</button>`;
@@ -4698,7 +4875,7 @@ describe('Component', () => {
             Component.resetUid();
             const serverHtml = Container.mount({}).toString();
             document.body.innerHTML =
-                `<p>outside</p>${serverHtml}<!--${Constants.MARKER_END('r2-1')}-->`;
+                `<p>outside</p>${serverHtml}<!--${Constants.MARKER_END}-->`;
 
             Component.resetUid();
             const client = Container.mount({}, document.body, true);
@@ -5505,7 +5682,7 @@ describe('Component', () => {
             expect(warnings.length).to.be.equal(1);
             expect(warnings[0]).to.contain('Component in a list without a key');
             expect(warnings[0]).to.contain('<ul>${...}</ul>');
-            expect(warnings[0]).to.not.contain('data-rst-el');
+            expect(warnings[0]).to.not.contain(Constants.ATTRIBUTE_ELEMENT);
             expect(Array.from(document.querySelectorAll('.row'), el => el.textContent)).to.be.deep.equal(['c', 'd']);
         });
 
@@ -5558,6 +5735,33 @@ describe('Component', () => {
             expect(warnings.length).to.be.equal(1);
             expect(warnings[0]).to.contain('Unsupported interpolation in an attribute');
             expect(warnings[0]).to.not.contain('Template source');
+        });
+
+        it('must warn once per call site for safe HTML holding markup rendered by Rasti', () => {
+            // An element rendered by Rasti, with no interpolation and so no markers.
+            const rendered = Component.create`<i class="${() => 'x'}"></i>`.mount().toString();
+            const c = Component.create`<div>${({ model }) => Component.markAsSafeHTML(rendered + model.t)}</div>`
+                .mount({ model : new Model({ t : 'a' }) }, document.body);
+
+            c.model.t = 'b';
+
+            expect(warnings.length).to.be.equal(1);
+            expect(warnings[0]).to.contain('Rasti markup in safe HTML');
+        });
+
+        it('must report a hydration mismatch for safe HTML holding the markers of a render', () => {
+            const rendered = Row.mount({ text : 'a' }).toString();
+            const Main = Component.create`<div>${() => Component.markAsSafeHTML(rendered)}<p>${() => 'b'}</p></div>`;
+
+            expect(() => Main.mount({}, document.body)).to.throw(/Hydration mismatch/);
+            expect(warnings.length).to.be.equal(1);
+        });
+
+        it('must not warn for safe HTML holding plain markup', () => {
+            Component.create`<div>${() => Component.markAsSafeHTML('<b class="x">data-rst <!-- note --></b>')}</div>`
+                .mount({}, document.body);
+
+            expect(warnings).to.be.empty;
         });
     });
 });

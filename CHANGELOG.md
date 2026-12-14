@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Development check for interpolation markers on hydration.** Each interpolation checks that it took a start and an end marker, so a DOM that does not match the render fails where it happens.
+- **Interpolations inside a `style` or a `title` throw in development**, as they already did inside a `textarea` or a `script`: their content is text, where an interpolation can't render. Inside SVG too, where they are not supported either.
+- **Development warning for safe HTML holding markup rendered by Rasti.** `Component.markAsSafeHTML` with a component's `toString()` inside cannot hydrate: the engine does not walk into safe HTML, so the elements and markers there would be taken for the parts of the template after it. Interpolate the component itself.
+
+### Changed
+
+- **`Component.mount` hydrates a component with an `el` of its own without a container**, as `render()` does; it used to only create it.
+- **Smaller serialized markup, hydration independent of uids.** Tracked elements carry a valueless `data-rst` instead of an id, and interpolation markers carry none (`<!--rst-s-->` / `<!--rst-e-->`). Hydration renames the served event attributes to the client's uids, so the server's uids need not match the client's and the client may build components before hydrating (resetting the counter per request still keeps the markup short and deterministic). Hydrating into a container takes the served components inside it in the order they were written; pass each component's root element to hydrate them in any order. Server and client must run the same version; snapshot tests comparing exact HTML must be updated.
+
+### Fixed
+
+- **The default template renders no content inside a `textarea`, a `script`, a `style` or a `title`**, where the content passed to it would be written as text.
+
 ## [5.0.1] - 2026-12-11
 
 ### Changed

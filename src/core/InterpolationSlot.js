@@ -6,6 +6,8 @@ import valueToString from './valueToString.js';
 import isKey from './isKey.js';
 import checkListItems from './checkListItems.js';
 import checkAnchoredContent from './checkAnchoredContent.js';
+import checkHydratedMarkers from './checkHydratedMarkers.js';
+import warnRenderedSafeHTML from './warnRenderedSafeHTML.js';
 import flattenList from './flattenList.js';
 import parseHTML from '../utils/parseHTML.js';
 import moveNode from '../utils/moveNode.js';
@@ -14,6 +16,19 @@ import increasingSubsequence from '../utils/increasingSubsequence.js';
 import { MARKER_START, MARKER_END, MARKER_RECYCLED } from './Constants.js';
 
 import __DEV__ from '../utils/dev.js';
+
+/**
+ * The comment an interpolation's content starts after.
+ * @type {string}
+ * @private
+ */
+const START = `<!--${MARKER_START}-->`;
+/**
+ * The comment an interpolation's content ends before.
+ * @type {string}
+ * @private
+ */
+const END = `<!--${MARKER_END}-->`;
 
 /**
  * The context of one reconcile pass, created by the slot that renders and reaching
@@ -135,9 +150,8 @@ const classifyList = (partial, items) => {
 
 /**
  * The live state of one interpolation, paired by position with the
- * `InterpolationDescriptor` it renders from. It holds the emission id assigned when
- * the interpolation is written out, the comment markers hydration resolves that id
- * to, and the value currently occupying the slot.
+ * `InterpolationDescriptor` it renders from. It holds the comment markers hydration
+ * resolves, and the value currently occupying the slot.
  *
  * It also carries the reconciliation of that region, which is the engine's core
  * algorithm: an interpolation can resolve to anything — a primitive, a nested
@@ -155,8 +169,7 @@ const classifyList = (partial, items) => {
 class InterpolationSlot extends Slot {
     constructor(partial, descriptor) {
         super(partial, descriptor);
-        // The emission id, the markers hydration resolves it to, and the occupant.
-        this.id = null;
+        // The markers hydration resolves, and the occupant.
         this.ref = null;
         this.content = null;
         // What the last render left behind, and what the next one reconciles against:
@@ -223,10 +236,6 @@ class InterpolationSlot extends Slot {
      * @return {string} The rendered HTML.
      */
     toString() {
-        const { partial } = this;
-        // The marker id is assigned once, on the first render that writes markers.
-        if (this.id === null && !this.isAnchored()) this.id = partial.owner.nextMarkerId();
-
         const value = this.evaluate();
         this.content = value;
         // The pass of a slot regenerating stops at the partial holding this one (see
@@ -237,7 +246,7 @@ class InterpolationSlot extends Slot {
         if (__DEV__ && this.isAnchored()) checkAnchoredContent(this, value);
         // An anchored slot stands on its element; any other wraps its content in markers.
         if (this.isAnchored()) return rendered;
-        return `<!--${MARKER_START(this.id)}-->${rendered}<!--${MARKER_END(this.id)}-->`;
+        return START + rendered + END;
     }
 
     /**
@@ -292,7 +301,10 @@ class InterpolationSlot extends Slot {
      * @private
      */
     renderValue(value, pass) {
-        if (value instanceof SafeHTML) return value.toString();
+        if (value instanceof SafeHTML) {
+            if (__DEV__) warnRenderedSafeHTML(this, value);
+            return value.toString();
+        }
 
         const { owner, host } = this.partial;
 
@@ -394,15 +406,19 @@ class InterpolationSlot extends Slot {
     }
 
     /**
-     * Resolve the slot's comment markers and recurse into its occupant. An anchored
-     * slot writes no markers, so there is nothing to locate.
+     * Resolve the slot's comment markers around its occupant, which is hydrated in
+     * between. An anchored slot writes no markers, so there is nothing to locate.
      * @param {HydrationIndex} index The hydration's node index.
      */
     hydrate(index) {
-        if (!this.isAnchored()) {
-            this.ref = [index.comment(MARKER_START(this.id)), index.comment(MARKER_END(this.id))];
-        }
+        const anchored = this.isAnchored();
+        // The start marker, the content between, then the end marker that closes it.
+        const start = anchored ? null : index.nextMarker();
         this.hydrateValue(this.content, index);
+        if (anchored) return;
+        const end = index.nextMarker();
+        if (__DEV__) checkHydratedMarkers(start, end);
+        this.ref = [start, end];
     }
 
     /**
@@ -774,7 +790,7 @@ class InterpolationSlot extends Slot {
         const { host } = this.partial;
         const { index } = pass;
         // Move the recycled children onto the placeholders that stand for them.
-        pass.recycled.forEach(found => host.moveChild(found, index.comment(MARKER_RECYCLED(found.uid))));
+        pass.recycled.forEach(found => host.moveChild(found, index.placeholder(found.uid)));
         // Attach the new content: the nested partials' refs and the children this
         // render mounted, which the walk hydrates where it reaches them.
         this.hydrateValue(value, index, pass);

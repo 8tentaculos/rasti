@@ -36,10 +36,7 @@ const OPENING_TAG = /^<[a-zA-Z][^>]*$/;
  * @typedef {object} ComponentAdapter
  * @property {Function} evaluate Evaluate an expression in the owner's context, `(expression, meta) => value`.
  * @property {Function} registerListener Register an event listener with the host, to run as the owner, `(listener, type, owner) => ({ attribute, index })`; a falsy listener gets a `null` index.
- * @property {Function} nextElementId Mint the owner's next element id.
- * @property {Function} nextMarkerId Mint the owner's next interpolation marker id.
  * @property {Function} isChild Tell whether a value is a child component.
- * @property {Function} childElementId Read the emission id of a child component's root element.
  * @property {Function} sanitize Escape a plain value for HTML.
  * @property {Function} addChild Adopt a child component into the host, returning it to render.
  * @property {Function} moveChild Move a recycled child onto its placeholder, `(child, placeholder)`.
@@ -145,9 +142,9 @@ class Partial {
 
     /**
      * Render the partial to an HTML string, creating its slot state on first
-     * call and assigning each element/interpolation an emission id as it is emitted
-     * (so DOM order matches emission order). It is the `toString` contract every
-     * part answers (see `Slot`), which is what makes `${partial}` render.
+     * call. Slots emit in document order, which is the order hydration takes their
+     * nodes back in. It is the `toString` contract every part answers (see `Slot`),
+     * which is what makes `${partial}` render.
      *
      * The render context travels here as the optional `pass`, invisible to a plain
      * coercion, and never crosses a component: a child component renders with its
@@ -224,20 +221,6 @@ class Partial {
         // It stands on a nested partial or on the element of the component it renders.
         const value = this.slots[0].content;
         return this.isPartial(value) ? value.rootElement() : value.el;
-    }
-
-    /**
-     * The emission id of the element this partial resolves to: the id counterpart of
-     * `rootElement`, reading the ids the render assigned instead of the refs hydration
-     * resolves. It is what lets that element be located in the DOM before anything is
-     * hydrated.
-     * @return {string} The emission id.
-     */
-    rootElementId() {
-        if (!this.isTransparent()) return this.firstSlot(ElementSlot).id;
-        // A transparent partial is a single interpolation, so its slot is the first one.
-        const value = this.slots[0].content;
-        return this.isPartial(value) ? value.rootElementId() : this.owner.childElementId(value);
     }
 
     /**

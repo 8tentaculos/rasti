@@ -55,8 +55,8 @@ export interface ViewOptions<M = any, V = View<M>> {
 declare class View<M = any> extends Emitter {
     /**
      * Counter for generating unique IDs for view instances.
-     * For server-side rendering, reset it to `0` on every request (see `resetUid`) so the
-     * generated IDs match those on the client, enabling seamless hydration of components.
+     * Components name the data attributes that delegate their events after it. Hydration
+     * does not depend on it matching the server's: the served attributes are renamed.
      * @default 0
      */
     static uid: number;
@@ -69,8 +69,8 @@ declare class View<M = any> extends Emitter {
 
     /**
      * Reset the unique ID counter to 0.
-     * Useful for server-side rendering scenarios to ensure generated unique IDs match the client,
-     * enabling seamless hydration of components.
+     * Call it on the server before each page to keep the served markup short and the
+     * same on every request; hydration doesn't depend on it.
      */
     static resetUid(): void;
 

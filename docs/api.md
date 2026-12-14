@@ -297,7 +297,8 @@ and the components in that content are its children.
 The base implementation builds the element the way a view does: from `this.tag`
 (defaulting to `div`) and the component's `attributes`, rendering the content the
 parent slotted into it (`props.renderChildren`). A void tag renders self-closed
-and takes no content.
+and takes no content, and so does a tag whose content is text (`textarea`,
+`script`, `style`, `title`), where content can't render.
 
 ```javascript
 // <section class="panel">Content</section>
@@ -352,10 +353,10 @@ const App = Component.create`
 const app = new App();
 
 console.log(app.toString());
-// <div data-rst-el="r1-1"><!--rst-s-r1-1--><button class="button" data-rst-el="r2-1">Click me</button><!--rst-e-r1-1--></div>
+// <div data-rst><!--rst-s--><button class="button" data-rst>Click me</button><!--rst-e--></div>
 
 console.log(`${app}`);
-// <div data-rst-el="r1-1"><!--rst-s-r1-1--><button class="button" data-rst-el="r2-1">Click me</button><!--rst-e-r1-1--></div>
+// <div data-rst><!--rst-s--><button class="button" data-rst>Click me</button><!--rst-e--></div>
 ```
 <a name="module_component__render" id="module_component__render" class="anchor"></a>
 ### component.render() ⇒ <code>Component</code>
@@ -530,6 +531,7 @@ Normally you don't need to use this method, as Rasti will automatically mark str
 as safe HTML when the component is [created](#module_component_create) and when
 using the [Component.partial](#module_component__partial) method.
 Be sure that the string is safe to be rendered, as it will be inserted into the DOM without any sanitization.
+It must not hold markup rendered by Rasti, such as a component's `toString()`: interpolate the component itself.
 
 **Kind**: static method of [<code>Component</code>](#module_component)  
 **Returns**: <code>object</code> - An opaque safe HTML value.  
@@ -565,7 +567,7 @@ If `containerEl` is not provided, the component is instantiated but not mounted 
 | Param | Type | Default | Description |
 | --- | --- | --- | --- |
 | [options] | <code>object</code> | <code>{}</code> | The component options. These will be passed to the constructor and can include                              `model`, `state`, `props`, lifecycle methods, and any other component-specific options. |
-| [containerEl] | <code>node</code> |  | The DOM element where the component will be mounted. If provided, the component                             will be rendered and appended to this element. If not provided, the component is                             created but not mounted. A component that has its own `el` (an option, a class                             field, or a function that returns it) hydrates onto that element instead, as                             `render()` does, and the container is not used. |
+| [containerEl] | <code>node</code> |  | The DOM element where the component will be mounted. If provided, the component                             will be rendered and appended to this element. A component that has its own `el`                             (an option, a class field, or a function that returns it) hydrates onto that                             element instead, as `render()` does, and needs no container: its root element, or                             an element holding that component alone. Without either, the component is created                             but not mounted. |
 | [shouldHydrateExistingDOM] | <code>boolean</code> | <code>false</code> | If `true`, enables hydration mode for server-side rendering. The                                                   component will assume the DOM already contains its HTML structure                                                   and will only hydrate it. If `false` (default), the component will                                                   be rendered from scratch and appended to `containerEl`. |
 
 **Example**  
@@ -1573,9 +1575,8 @@ class UserView extends View {
 Counter for generating unique IDs for view instances.  
 This is primarily used to assign unique identifiers to each view instance (`this.uid`), which can be helpful for tasks like 
 generating element IDs.  
-[Component](#module_component)s use `this.uid` to generate data attributes for their elements, to be looked up on hydration.  
-For server-side rendering, this counter should be reset to `0` on every request to ensure that the generated 
-unique IDs match those on the client, enabling seamless hydration of components.
+[Component](#module_component)s name the data attributes that delegate their events after `this.uid`. Hydration
+does not depend on it matching the server's: the served attributes are renamed to the client's.
 
 **Kind**: static property of [<code>View</code>](#module_view)  
 **Default**: <code>0</code>  
@@ -1596,8 +1597,8 @@ This method is inherited by [Component](#module_component) and used to escape te
 <a name="module_view_resetuid" id="module_view_resetuid" class="anchor"></a>
 ### View.resetUid()
 Reset the unique ID counter to 0.
-This is useful for server-side rendering scenarios where you want to ensure that
-the generated unique IDs match those on the client, enabling seamless hydration of components.
+Call it on the server before each page to keep the served markup short and the
+same on every request; hydration doesn't depend on it.
 This method is inherited by [Component](#module_component).
 
 **Kind**: static method of [<code>View</code>](#module_view)  

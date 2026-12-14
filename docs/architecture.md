@@ -208,7 +208,7 @@ Every part has a slot. `part.constructor.Slot` names the class. Position in `par
 |-----------------------|------------------------------|-----------------------------------------------------------|
 | `LiteralSlot`         | `LiteralDescriptor`          | nothing (emitted as written, never patched)               |
 | `ExpressionSlot`      | `ExpressionDescriptor`       | a dynamic tag name; resolved on emit, never reconciled    |
-| `ElementSlot`         | `ElementDescriptor`          | emission id, DOM node, last attributes                    |
+| `ElementSlot`         | `ElementDescriptor`          | DOM node, last attributes                                 |
 | `InterpolationSlot`   | `InterpolationDescriptor`    | markers, occupant, list recycle                           |
 | `ComponentSlot`       | `ComponentDescriptor`        | same as interpolation; builds the child only if not recycled |
 
@@ -218,13 +218,13 @@ Every part has a slot. `part.constructor.Slot` names the class. Position in `par
 
 ### Three phases
 
-**Emit** (`Partial#toString`). Walk slots, concatenate HTML. Elements get `data-rst-el="${uid}-${n}"` in emission order. Interpolations are wrapped in comment markers, except on an **anchored** partial (see below), which writes no markers of its own.
+**Emit** (`Partial#toString`). Walk slots, concatenate HTML. Tracked elements get a valueless `data-rst`. Interpolations are wrapped in comment markers, except on an **anchored** partial (see below), which writes no markers of its own.
 
-**Hydrate.** Bind those nodes to the slots that wrote them, then recurse. Nothing is searched for: whoever enters the hydration builds a `HydrationIndex` — a snapshot of the rendered content, its elements in document order and its comments mapped by text — and hands it down through the whole subtree. One index answers for all of it, nested components included.
+**Hydrate.** Bind those nodes to the slots that wrote them, then recurse. Nothing is searched for: whoever enters the hydration builds a `HydrationIndex` — a snapshot of the rendered content: its elements and its interpolation markers in document order, and the recycle placeholders by text — and hands it down through the whole subtree. One index answers for all of it, nested components included.
 
-It is one walk, in document order: each slot takes its own nodes — `index.nextElement()` for an element, the start and end `index.comment(text)` for an interpolation — and then descends into what it holds, so nested partials and the child components the render mounted are attached where the walk reaches them (`onHydrate`). A child claimed from the previous render is left alone: it is already live, and the reconcile pass moves it onto the placeholder that stands for it.
+It is one walk, in document order: each slot takes its own nodes — `index.nextElement()` for an element, `index.nextMarker()` for an interpolation's start and, once its content is hydrated, again for its end — and then descends into what it holds, so nested partials and the child components the render mounted are attached where the walk reaches them (`onHydrate`). A child claimed from the previous render is left alone: it is already live, and the reconcile pass moves it onto the placeholder that stands for it.
 
-Elements need no lookup because the walk and the render agree on the order, which is what makes the two cheap: a cursor over a static `NodeList`. The emission ids are still written out — they locate a server-rendered component's root element, and in development they are checked against the node the cursor hands back, so a DOM that does not match the render fails where it happens instead of shifting every slot after it.
+Elements and markers need no lookup because the walk and the render agree on the order, which is what makes them cheap: a cursor over each snapshot. Markers carry no id, and the template's own comments are never indexed. `SafeHTML` is not walked, so markup rendered by Rasti cannot be passed through it: its nodes would be taken for the slots after it (development warns). In development the tag of each element the cursor hands back is checked against the template, and each interpolation's pair of markers against their kind (a start, then an end, or none at all), so a DOM that does not match the render fails where it happens instead of shifting every slot after it.
 
 The index belongs to the hydration, not to a component: built where the content is (a freshly parsed fragment, or the element a server rendered), dropped when the hydration ends. Nothing holds it afterwards, so it cannot go stale and it keeps no DOM alive. Because it is a snapshot taken up front, the refs it resolves are right even though `onHydrate` runs in the middle of the walk and may move nodes.
 
@@ -293,13 +293,13 @@ Quoted values may mix literals and interpolations; they join into one string. A 
 
 Presence is decided on the resolved attributes object, whatever wrote each key (a lone interpolation, a spread, `attributes`): `true` serializes as the bare name and sets the attribute empty on update; `false`, `null` and `undefined` leave it out, and on update remove it. Any other value, `''` included, is written as its string form. `getAttributesHTML` (emission) and `getAttributesDiff` (update) apply the same rule.
 
-Escape is by origin. A **pure template literal** is HTML source and serializes as written (character references kept). Everything else — dynamic, mixed, spread, `attributes`, the emission id — is plain text: `&` → `&amp;`, `<` → `&lt;`, `>` → `&gt;`, U+00A0 → `&nbsp;`, `"` → `&quot;`, matching `setAttribute` on update and the DOM's own serialization. Escaping `<` and `>` keeps a value from closing an element whose content the parser reads as text, such as `noscript` when scripting is enabled.
+Escape is by origin. A **pure template literal** is HTML source and serializes as written (character references kept). Everything else — dynamic, mixed, spread, `attributes` — is plain text: `&` → `&amp;`, `<` → `&lt;`, `>` → `&gt;`, U+00A0 → `&nbsp;`, `"` → `&quot;`, matching `setAttribute` on update and the DOM's own serialization. Escaping `<` and `>` keeps a value from closing an element whose content the parser reads as text, such as `noscript` when scripting is enabled.
 
 Unsupported forms (interpolated attribute **name**, unquoted value mixed with literal text) warn once per call site in development.
 
 `value` / `checked` / `selected` are patched as properties as well as attributes: the browser stops reflecting them after user interaction. `ElementSlot#hydrate` writes them through as well, since `textarea` and `select` have no `value` attribute in HTML and read it from the property alone.
 
-An interpolation inside a `textarea` or a `script` throws at parse time in development: their content is text, where markers can't be written. `title` and `style` are not checked, since inside SVG they hold markup and a template can't tell where it will render.
+An interpolation inside a `textarea`, a `script`, a `style` or a `title` throws at parse time in development: their content is text, where markers can't be written, and hydration would hand the next ones to the interpolations after it. Inside SVG a `style` or a `title` holds markup, but they throw there too: a template can't tell where it will render, and neither is supported. The default template renders none of the four with content.
 
 The component's `attributes` merge only onto the **root** element: the root partial's first `ElementSlot`. Nested partials never get that merge.
 
@@ -309,12 +309,12 @@ Everything written into the DOM comes from the exports of `core/Constants.js`:
 
 | Entry                 | Default                         | Role                                      |
 |-----------------------|---------------------------------|-------------------------------------------|
-| `ATTRIBUTE_ELEMENT`   | `data-rst-el`                   | emission id on every tracked element      |
+| `ATTRIBUTE_ELEMENT`   | `data-rst`                      | marks every tracked element, valueless    |
 | `ATTRIBUTE_EVENT`     | `data-rst-on-${n}-${uid}`       | delegated listener index; `n` is the type's position in the `EventsManager` |
-| `MARKER_START` / `_END` | `rst-s-${id}` / `rst-e-${id}` | interpolation region                      |
+| `MARKER_START` / `_END` | `rst-s` / `rst-e`             | interpolation region                      |
 | `MARKER_RECYCLED`     | `rst-r-${uid}`                  | placeholder for a claimed list child      |
 
-Emission ids are convention, not an entry: `${uid}-${n}` counting from 1 in emission order. A component's root is emitted first, so it always ends in `-1`. Carrying the uid makes the id unique across the page, which is what lets one `HydrationIndex` cover a whole subtree without collisions. Compile-time placeholders never reach the DOM; they stay local to `parseTemplate`.
+Elements and markers carry no ids: hydration takes them back in the order the render wrote them. The one uid in the markup is in the event attribute names, which `ElementSlot#hydrate` renames to the client's when the node carries them under another (`adoptEventAttribute`). Compile-time placeholders never reach the DOM; they stay local to `parseTemplate`.
 
 ---
 
@@ -322,12 +322,11 @@ Emission ids are convention, not an entry: `${uid}-${n}` counting from 1 in emis
 
 `component.toString()` (and string coercion) is the SSR path: emit the tree as HTML, no DOM. Since rendering is the `toString` contract (see §6), a component drops into whatever string builds the page.
 
-Ids are deterministic. Each view takes its `uid` from the module-level counter `View.uid` (`r1`, `r2`, …), and emission ids count per component from there (§6). The client reproduces the server's markup only if both start the counter at the same value, so the server resets it before each page with `View.resetUid()` (inherited as `Component.resetUid()`); otherwise the second request starts where the first left off. The client's counter is `0` on page load, so it needs no reset as long as nothing builds a view before the hydration.
+Uids need not match between server and client. Each view takes its `uid` from the module-level counter `View.uid` (`r1`, `r2`, …), and the served markup names them in its event attributes only (§6). `ElementSlot#hydrate` renames each event attribute the node carries under another uid to the one the client rendered: the type's position and the listener index come from the render, so they agree, and only the uid differs. Neither the server's counter nor what the client built before hydrating matters, and islands passed their own root hydrate in any order. The served attribute is removed rather than kept beside the new one, since the uid it names may be a client component's, whose delegated listener would match it. The server still resets the counter before each page with `View.resetUid()` (inherited as `Component.resetUid()`): otherwise uids grow for as long as the process runs, and the same page serializes differently on every request.
 
 The counter is module state, so each copy of Rasti a page loads keeps its own. Components of different copies share a page side by side without trouble: each delegates from its own root and reads only its own attribute names. Nested, they collide, because their uids overlap from `r1` and so do the event attribute names (`ATTRIBUTE_EVENT`): an event in the inner component can match the outer one's attribute names on its way up, and then runs whichever outer listener sits at the index it reads. `View#ensureUid` is public, so a copy bundled where it may end up nested overrides it to name its views with a prefix of its own (`converter1`, `converter2`, …), and the two sequences no longer meet.
 
 ```js
-Component.resetUid();
 const html = `<!doctype html><html><body>${new App({ model })}</body></html>`;
 ```
 
@@ -337,11 +336,11 @@ Hydration onto served DOM:
 App.mount(options, containerEl, true);
 ```
 
-- **`options`**: the constructor options. They must yield the same render the server produced (same model data, same props), or the ids and nodes will not line up.
-- **`containerEl`**: the element that holds the served markup. The root is looked up inside it by its emission id (`data-rst-el="${uid}-1"`), falling back to the container itself. A component that has its own `el` (option, class field or function) hydrates onto that element and ignores the container.
+- **`options`**: the constructor options. They must yield the same render the server produced (same model data, same props), or the nodes will not line up.
+- **`containerEl`**: the element that holds the served markup. The root is the container itself when it is tracked, or else the first outermost tracked element inside it that no hydration has taken (kept in a `WeakSet`), whether a child of the container or wrapped in static markup. Components hydrated one after another into one container take the roots in the order the server wrote them, as mounting appends them; hydrated out of order, each needs its root passed instead. Falls back to the container when it holds none. A component that has its own `el` (option, class field or function) hydrates onto that element, with or without a container, which it ignores. The element is the root, or one holding that component alone: no search is made, and the first tracked element is the root. Either way the root hydrated counts as taken.
 - **`shouldHydrateExistingDOM`**: `true` binds to the nodes already there instead of parsing a new fragment.
 
-`toString()` still runs (to build child components and assign ids), then a `HydrationIndex` is built over the existing root and `hydrate` binds to it. Server and client must run the same version: the wire format is part of the contract.
+`toString()` still runs (to build the child components), then a `HydrationIndex` is built over the existing root and `hydrate` binds to it. Server and client must run the same version: the wire format is part of the contract.
 
 Without the third argument, `mount(options, containerEl)` renders into a fragment, indexes it, appends it to `containerEl` and then hydrates. `mount(options)` constructs only; call `render()` and attach `this.el` later.
 
@@ -365,9 +364,9 @@ Warnings (lists without keyed components, duplicate keys, unsupported attribute 
 
 ## 9. Internal boundary and extension points
 
-**Component adapter.** The engine's only door into the component world. The engine declares its shape as the `ComponentAdapter` typedef in `Partial.js`; production implements it in the `ComponentAdapter` class in `Component.js` (evaluate, ids, listeners, child lifecycle). Tests pass a fake with the same shape. Adding an engine capability that needs the component means adding an adapter method, not an `import Component` — behavior only: the wire format is the engine's own, written from `Constants`, and a child component is read directly for its `el`, `uid` and `key`. Owner and host are roles played by adapters bound to different components.
+**Component adapter.** The engine's only door into the component world. The engine declares its shape as the `ComponentAdapter` typedef in `Partial.js`; production implements it in the `ComponentAdapter` class in `Component.js` (evaluate, listeners, child lifecycle). Tests pass a fake with the same shape. Adding an engine capability that needs the component means adding an adapter method, not an `import Component` — behavior only: the wire format is the engine's own, written from `Constants`, and a child component is read directly for its `el`, `uid` and `key`. Owner and host are roles played by adapters bound to different components.
 
-**`Component.markAsSafeHTML(value)`.** Opt out of sanitization for a trusted HTML string. Literals in tagged templates are marked automatically.
+**`Component.markAsSafeHTML(value)`.** Opt out of sanitization for a trusted HTML string. Literals in tagged templates are marked automatically. It must not hold markup rendered by Rasti, which only hydrates from its own render.
 
 **`View.sanitize`.** Public, overrideable, XSS escape for text interpolations. Different contract from attribute serialization.
 
@@ -393,12 +392,11 @@ Warnings (lists without keyed components, duplicate keys, unsupported attribute 
 | **transparent** | A partial that is a single interpolation with no markup. The engine sees through it to resolve an element, never to recycle. |
 | **boundary**    | A partial that owns a region (writes markers), with or without markup: the components in its interpolations belong to its own slots, out of reach of the list holding it. Every nested partial but a lone component tag, which is anchored. |
 | **anchored**    | A partial that stands on a component's element and writes no interpolation markers (container or lone component tag). |
-| **marker**      | HTML comment delimiting an interpolation (`rst-s-` / `rst-e-`), or a recycle placeholder (`rst-r-`). |
+| **marker**      | HTML comment delimiting an interpolation (`rst-s` / `rst-e`), or a recycle placeholder (`rst-r-`). |
 | **pass**        | Reconcile context for one slot's render, reaching only its own items and the component tags among them: previous keyed children, the order standing in the DOM, the keyed children and order being collected, the recycled children by the candidate each replaced, and the index of the content it rendered. |
 | **candidate**   | What claims a previous child in a render: a component an expression built, or the options of a component tag, which builds its component only when nothing is claimed. |
-| **index**       | `HydrationIndex`: snapshot of one render's nodes — elements in document order, comments by text — built before hydrating and shared by the subtree. |
-| **emission id** | `${uid}-${n}` assigned when an element or interpolation is first written out. Root element is `-1`. |
-| **wire format** | What hits the DOM: data attributes, dataset keys, comment markers, emission-id convention. |
+| **index**       | `HydrationIndex`: snapshot of one render's nodes — elements and markers in document order, recycle placeholders by text — built before hydrating and shared by the subtree. |
+| **wire format** | What hits the DOM: data attributes, dataset keys, comment markers. |
 
 ---
 

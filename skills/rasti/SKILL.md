@@ -549,7 +549,7 @@ ${Component.markAsSafeHTML(this.props.trustedHTML)}
 On the server a component renders to HTML with `toString()`, so it drops into any string that builds the page. On the client, `Component.mount(options, el, true)` hydrates that markup instead of rendering it again.
 
 ```js
-// Server — reset the uid counter on every request
+// Server — reset the uid counter on every request (short, deterministic markup)
 Component.resetUid();
 const html = `<!doctype html><html><body>${new App({ model })}</body></html>`;
 
@@ -559,8 +559,9 @@ App.mount({ model }, document.body, true);
 
 - `toString()` runs the constructor, `onCreate` and `template()`, children included. It subscribes to nothing, binds no events and never calls `onHydrate`, which runs only on the client.
 - Events fired before hydration, such as an image's `load` or `error`, are not replayed: check the element's state in `onHydrate` (`img.complete`).
-- Hydration finds elements by ids derived from `View.uid`, so the server resets the counter on every request (`Component.resetUid()`) and the client must render the same markup: same Rasti version and the same data (for example, a serialized model the client parses).
-- Hydrate before building any other component on the client: each one takes the next uid, so one built first shifts the ids and hydration throws `Hydration mismatch` in development.
+- Hydration takes the served elements in the order the render wrote them, so the client must render the same markup: same Rasti version and the same data (for example, a serialized model the client parses).
+- Uids need not match: hydration renames the served event attributes to the client's, so the client may build other components before hydrating. `Component.resetUid()` on the server is optional; resetting per request keeps the markup short and deterministic.
+- Components served side by side in one element hydrate into it one after another, in the order the server rendered them. Otherwise pass each component's own root element to `mount`.
 
 **Related API:** [`Component.mount`](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.1/docs/api.md#module_component_mount) · [`component.toString`](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.1/docs/api.md#module_component__tostring) · [`View.resetUid`](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.1/docs/api.md#module_view_resetuid)
 
@@ -625,7 +626,7 @@ App.mount({ model }, document.body, true);
     <input onInput=${(ev) => this.props.handleChange(ev.target.value)} />
     ```
 
-9. **Interpolating inside a `textarea` or a `script`**: their content is text, not markup, so an interpolation there shows its markers as characters and the next update fails (development builds throw). Bind a textarea through `value`, which also works on a `select` with fixed options; when its options change, mark the chosen one with `selected="${option === value}"` instead.
+9. **Interpolating inside a `textarea`, a `script`, a `style` or a `title`**: their content is text, not markup, so an interpolation there shows its markers as characters and breaks the interpolations after it (development builds throw). Set dynamic styles through attributes (`class`, `style`, or `fill` in SVG) and a dynamic title through `document.title`. Bind a textarea through `value`, which also works on a `select` with fixed options; when its options change, mark the chosen one with `selected="${option === value}"` instead.
 
     ```js
     // ❌ <textarea>${this.state.text}</textarea>

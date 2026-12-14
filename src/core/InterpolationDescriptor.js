@@ -6,8 +6,7 @@ import ExpressionDescriptor from './ExpressionDescriptor.js';
  * Shared across renders (cached by `strings` identity) and free of DOM state.
  * The partial resolves its `index` against the current expressions on
  * every render, and its position in the skeleton's `parts` pairs it with the
- * matching per-render slot. Marker ids come from the emission counter at
- * render time.
+ * matching per-render slot.
  * @param {number} index Index of the original expression this slot evaluates.
  * @property {Function} Slot The class of the live state this descriptor renders through.
  * @private
