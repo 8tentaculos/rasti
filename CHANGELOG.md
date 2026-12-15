@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **The default template renders no content inside a `textarea`, a `script`, a `style` or a `title`**, where the content passed to it would be written as text.
+- **`off(type, listener)` removes one registration of the listener.** It used to remove every registration, so when two components listened to the same emitter with the same function, destroying one left the other unsubscribed. `stopListening` with a listener likewise stops one relationship. Removing listeners no longer copies the listener array either: destroying many components that listen to the same model was quadratic, and is now close to linear.
 
 ## [5.0.1] - 2026-12-11
 

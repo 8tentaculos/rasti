@@ -62,7 +62,7 @@ export default class Emitter<E extends EventMap = EventMap> {
      *
      * - `off()` - Removes ALL listeners from this emitter
      * - `off(type)` - Removes all listeners for the specified event type
-     * - `off(type, listener)` - Removes the specific listener for the specified event type
+     * - `off(type, listener)` - Removes one registration of the listener (the oldest, if it was added more than once)
      */
     off(): void;
     off<K extends keyof E>(type: K, listener?: E[K]): void;
@@ -105,7 +105,7 @@ export default class Emitter<E extends EventMap = EventMap> {
      * - `stopListening()` - Stops listening to ALL events from ALL emitters
      * - `stopListening(emitter)` - Stops listening to all events from the specified emitter
      * - `stopListening(emitter, type)` - Stops listening to the specified event type from the specified emitter
-     * - `stopListening(emitter, type, listener)` - Stops the specific listener for the specific event
+     * - `stopListening(emitter, type, listener)` - Stops one relationship of the specific listener for the specific event
      */
     stopListening(): void;
     stopListening<E2 extends EventMap, K extends keyof E2>(emitter: Emitter<E2>, type?: K, listener?: E2[K]): void;

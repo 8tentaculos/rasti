@@ -816,7 +816,7 @@ Removes event listeners with flexible parameter combinations.
 | Param | Type | Description |
 | --- | --- | --- |
 | [type] | <code>string</code> | Type of the event (e.g. `change`). If not provided, removes ALL listeners from this emitter. |
-| [listener] | <code>function</code> | Specific callback function to remove. If not provided, removes all listeners for the specified type. **Behavior based on parameters:** - `off()` - Removes ALL listeners from this emitter - `off(type)` - Removes all listeners for the specified event type - `off(type, listener)` - Removes the specific listener for the specified event type |
+| [listener] | <code>function</code> | Specific callback function to remove. If it was added more than once, only its oldest registration is removed. If not provided, removes all listeners for the specified type. **Behavior based on parameters:** - `off()` - Removes ALL listeners from this emitter - `off(type)` - Removes all listeners for the specified event type - `off(type, listener)` - Removes one registration of the listener for the specified event type |
 
 **Example**  
 ```js
@@ -916,7 +916,7 @@ All parameters are optional, allowing different levels of cleanup granularity.
 | --- | --- | --- |
 | [emitter] | <code>Emitter</code> | The emitter to stop listening to. If not provided, stops listening to ALL emitters. |
 | [type] | <code>string</code> | The type of event to stop listening to. If not provided, stops listening to all event types from the specified emitter. |
-| [listener] | <code>function</code> | The specific listener to remove. If not provided, removes all listeners for the specified event type from the specified emitter. **Behavior based on parameters:** - `stopListening()` - Stops listening to ALL events from ALL emitters - `stopListening(emitter)` - Stops listening to all events from the specified emitter - `stopListening(emitter, type)` - Stops listening to the specified event type from the specified emitter - `stopListening(emitter, type, listener)` - Stops listening to the specific listener for the specific event from the specific emitter |
+| [listener] | <code>function</code> | The specific listener to remove. If it was registered more than once, only one relationship is stopped. If not provided, removes all listeners for the specified event type from the specified emitter. **Behavior based on parameters:** - `stopListening()` - Stops listening to ALL events from ALL emitters - `stopListening(emitter)` - Stops listening to all events from the specified emitter - `stopListening(emitter, type)` - Stops listening to the specified event type from the specified emitter - `stopListening(emitter, type, listener)` - Stops one relationship of the specific listener for the specific event from the specific emitter |
 
 **Example**  
 ```js
