@@ -344,26 +344,25 @@ export default class Model extends Emitter {
         const changing = this._changing;
         this._changing = true;
         try {
-            // Store changed attributes.
-            const changed = {};
             // Store previous attributes.
             if (!changing) {
                 this.previous = Object.assign({}, this.attributes);
             }
-            let hasChanged = false;
+            // Changed attributes, or undefined when nothing changes.
+            let changed;
             // Set attributes.
-            Object.keys(attrs).forEach(key => {
+            for (const key in attrs) {
                 // Use equality to determine if value changed.
                 if (attrs[key] !== this.attributes[key]) {
+                    if (!changed) changed = {};
                     changed[key] = attrs[key];
                     this.attributes[key] = attrs[key];
-                    hasChanged = true;
                 }
-            });
+            }
             // Pending `change` event arguments. A `set` nested in a `change:attribute`
             // listener joins the event still pending, which keeps the arguments of the
             // `set` that started it.
-            if (hasChanged) {
+            if (changed) {
                 if (this._pending) Object.assign(this._pending[2], changed);
                 else this._pending = ['change', this, changed, ...args];
             }
