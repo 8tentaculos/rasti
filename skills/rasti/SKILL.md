@@ -561,7 +561,7 @@ App.mount({ model }, document.body, true);
 - Events fired before hydration, such as an image's `load` or `error`, are not replayed: check the element's state in `onHydrate` (`img.complete`).
 - Hydration takes the served elements in the order the render wrote them, so the client must render the same markup: same Rasti version and the same data (for example, a serialized model the client parses).
 - Uids need not match: hydration renames the served event attributes to the client's, so the client may build other components before hydrating. `Component.resetUid()` on the server is optional; resetting per request keeps the markup short and deterministic.
-- Components served side by side in one element hydrate into it one after another, in the order the server rendered them. Otherwise pass each component's own root element to `mount`.
+- A static page can serve several components among its own markup and hydrate each as an island. Into one element they hydrate one after another, in the order the server rendered them; otherwise pass each component's own root element to `mount`.
 
 **Related API:** [`Component.mount`](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.1/docs/api.md#module_component_mount) · [`component.toString`](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.1/docs/api.md#module_component__tostring) · [`View.resetUid`](https://cdn.jsdelivr.net/gh/8tentaculos/rasti@v5.0.1/docs/api.md#module_view_resetuid)
 

@@ -472,4 +472,24 @@ const html = `<!doctype html><html><body>${new App({ model })}</body></html>`;
 App.mount({ model }, document.body, true);
 ```
 
-The browser has to render what the server rendered, with the same data and the same version of Rasti. Components served side by side in one element are hydrated into it one after another, in the order the server rendered them; otherwise, pass each component's own root element.
+The browser has to render what the server rendered, with the same data and the same version of Rasti.
+
+The page around the components needs no Rasti. A static page, built once or on every request, can hold the markup of several components rendered with `toString()`, and the browser hydrates each one as an island, leaving the rest of the page as it was served. Hydrated into one element, the islands take the served roots one after another, so they go in the order the server rendered them; given each its own root, they go in any order:
+
+```javascript
+// Server or build step: a static page with two islands.
+const html = `<main>
+    <h1>Shop</h1>
+    ${new Search()}
+    <section>${new Cart({ model })}</section>
+</main>`;
+
+// Browser: into one element, in the served order...
+const main = document.querySelector('main');
+Search.mount({}, main, true);
+Cart.mount({ model }, main, true);
+
+// ...or each onto its own root, in any order.
+Cart.mount({ model }, document.querySelector('.cart'), true);
+Search.mount({}, document.querySelector('.search'), true);
+```

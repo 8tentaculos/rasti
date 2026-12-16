@@ -1213,6 +1213,9 @@ export default class Component extends View {
      * **Mounting modes:**
      * - **Normal mount** (default): Renders the component as HTML and appends it to the provided element. Use this for client-side rendering.
      * - **Hydration mode**: Assumes the DOM already contains the component's HTML (from server-side rendering).
+     *   `containerEl` is the component's root element, or an element that holds it: the component takes the first
+     *   root inside it that no other hydration has taken, so several components served into one page are hydrated
+     *   as islands, into one element in the order the server rendered them, or each onto its own root in any order.
      *
      * If `containerEl` is not provided, the component is instantiated but not mounted (the same as using `new Component(options)`). You can mount it later by calling `render()` and appending the element (`this.el`) to the DOM.
      *
