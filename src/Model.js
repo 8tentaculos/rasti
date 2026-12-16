@@ -329,16 +329,7 @@ export default class Model extends Emitter {
      *     }
      * });
      */
-    set(key, value, ...rest) {
-        let attrs, args;
-        // Handle both `"key", value` and `{key: value}` style arguments.
-        if (typeof key === 'object') {
-            attrs = key;
-            args = [value, ...rest];
-        } else {
-            attrs = { [key] : value };
-            args = rest;
-        }
+    set(key, value) {
         // Are we in a nested `set` call?
         // Calling a `set` inside a `change:attribute` or `change` event listener
         const changing = this._changing;
@@ -348,27 +339,41 @@ export default class Model extends Emitter {
             if (!changing) {
                 this.previous = Object.assign({}, this.attributes);
             }
-            // Changed attributes, or undefined when nothing changes.
-            let changed;
-            // Set attributes.
-            for (const key in attrs) {
-                // Use equality to determine if value changed.
-                if (attrs[key] !== this.attributes[key]) {
-                    if (!changed) changed = {};
-                    changed[key] = attrs[key];
-                    this.attributes[key] = attrs[key];
+            // Changed attributes, or undefined when nothing changes, and the position of
+            // the first extra argument: after the value, or after the attributes object.
+            let changed, argsOffset = 2;
+            // Handle both `"key", value` and `{key: value}` style arguments.
+            if (typeof key === 'object') {
+                argsOffset = 1;
+                // Set attributes.
+                for (const k in key) {
+                    // Use equality to determine if value changed.
+                    if (key[k] !== this.attributes[k]) {
+                        if (!changed) changed = {};
+                        changed[k] = key[k];
+                        this.attributes[k] = key[k];
+                    }
                 }
+            } else if (value !== this.attributes[key]) {
+                changed = { [key] : value };
+                this.attributes[key] = value;
             }
-            // Pending `change` event arguments. A `set` nested in a `change:attribute`
-            // listener joins the event still pending, which keeps the arguments of the
-            // `set` that started it.
+            // Pending `change` event: the changed attributes, then the extra arguments.
+            // A `set` nested in a `change:attribute` listener merges its changes into the
+            // event still pending, which keeps the arguments of the `set` that started it.
             if (changed) {
-                if (this._pending) Object.assign(this._pending[2], changed);
-                else this._pending = ['change', this, changed, ...args];
-            }
-            // Emit `change:attribute` events.
-            for (const key in changed) {
-                this.emit(`change:${key}`, this, attrs[key], ...args);
+                // Extra arguments for the listeners, or false when there are none.
+                const args = arguments.length > argsOffset && Array.prototype.slice.call(arguments, argsOffset);
+                if (this._pending) Object.assign(this._pending[0], changed);
+                else this._pending = args ? [changed, ...args] : [changed];
+                // Emit `change:attribute` events.
+                for (const key in changed) {
+                    if (args) {
+                        this.emit(`change:${key}`, this, changed[key], ...args);
+                    } else {
+                        this.emit(`change:${key}`, this, changed[key]);
+                    }
+                }
             }
             // Don't emit `change` event until the end of the nested
             // `set` calls inside `change:attribute` event listeners.
@@ -377,7 +382,8 @@ export default class Model extends Emitter {
             while (this._pending) {
                 const pendingChange = this._pending;
                 this._pending = null;
-                this.emit.apply(this, pendingChange);
+                if (pendingChange.length > 1) this.emit('change', this, ...pendingChange);
+                else this.emit('change', this, pendingChange[0]);
             }
         } finally {
             // Reset flags once the outermost `set` is done, even when a listener throws,
