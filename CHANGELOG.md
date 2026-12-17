@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-17
+
 ### Added
 
 - **Development check for interpolation markers on hydration.** Each interpolation checks that it took a start and an end marker, so a DOM that does not match the render fails where it happens.
@@ -531,7 +533,8 @@ Unlike views, which are render-agnostic, components have a specific set of rende
 
 * **BREAKING:** Removed emitter.emitAsync method.
 
-[unreleased]: https://github.com/8tentaculos/rasti/compare/v5.0.1...HEAD
+[unreleased]: https://github.com/8tentaculos/rasti/compare/v5.1.0...HEAD
+[5.1.0]: https://github.com/8tentaculos/rasti/compare/v5.0.1...v5.1.0
 [5.0.1]: https://github.com/8tentaculos/rasti/compare/v5.0.0...v5.0.1
 [5.0.0]: https://github.com/8tentaculos/rasti/compare/v4.2.1...v5.0.0
 [4.2.1]: https://github.com/8tentaculos/rasti/compare/v4.2.0...v4.2.1
