@@ -4,21 +4,23 @@
  * component writes to the DOM comes from here, so this module describes the whole
  * wire format in one place. It is internal: server and client match because they run
  * the same version of Rasti.
- *
- * Emission ids are part of the wire format too, by convention rather than by entry
- * here: an element id is `${uid}-${n}` with `n` counting from 1 in emission order, so
- * a component's root element — emitted first — always carries the `-1` suffix. The uid
- * makes the id unique across the page, which is what lets a server-rendered component
- * be located in the container it was rendered into.
  * @private
  */
 
 /**
- * Data-attribute carrying an element's emission id.
+ * Data-attribute marking an element the engine tracks. It has no value: hydration
+ * takes the marked elements back in the order the render wrote them.
  * @type {string}
  * @private
  */
-export const ATTRIBUTE_ELEMENT = 'data-rst-el';
+export const ATTRIBUTE_ELEMENT = 'data-rst';
+
+/**
+ * The start every event data-attribute name shares.
+ * @type {string}
+ * @private
+ */
+export const ATTRIBUTE_EVENT_PREFIX = 'data-rst-on-';
 
 /**
  * Event data-attribute, given the position of the event type in the component's
@@ -26,21 +28,22 @@ export const ATTRIBUTE_ELEMENT = 'data-rst-el';
  * @type {Function}
  * @private
  */
-export const ATTRIBUTE_EVENT = (type, uid) => `data-rst-on-${type}-${uid}`;
+export const ATTRIBUTE_EVENT = (type, uid) => `${ATTRIBUTE_EVENT_PREFIX}${type}-${uid}`;
 
 /**
- * Interpolation start marker, given the emission id.
- * @type {Function}
+ * Interpolation start marker. Markers carry no id: hydration takes them in document
+ * order, pairing each start with its end.
+ * @type {string}
  * @private
  */
-export const MARKER_START = id => `rst-s-${id}`;
+export const MARKER_START = 'rst-s';
 
 /**
- * Interpolation end marker, given the emission id.
- * @type {Function}
+ * Interpolation end marker.
+ * @type {string}
  * @private
  */
-export const MARKER_END = id => `rst-e-${id}`;
+export const MARKER_END = 'rst-e';
 
 /**
  * Placeholder marker for a recycled component, given its uid.

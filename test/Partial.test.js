@@ -9,10 +9,8 @@ import * as Constants from '../src/core/Constants.js';
 // Capture a real tagged-template `strings` array plus its expressions.
 const tag = (strings, ...expressions) => ({ strings, expressions });
 
-// Owner handlers with real emission counters, so ids in the output are deterministic.
+// Owner handlers for a component rendered under a parent: its root element carries no uid.
 const makeOwner = (uid = 'r1') => {
-    let elId = 0;
-    let mkId = 0;
     const listeners = [];
     return {
         listeners,
@@ -21,8 +19,6 @@ const makeOwner = (uid = 'r1') => {
             listeners.push({ fn, type });
             return { attribute : `data-rst-on-${type}-${uid}`, index : listeners.length - 1 };
         },
-        nextElementId : () => `${uid}-${++elId}`,
-        nextMarkerId : () => `${uid}-${++mkId}`,
         isChild : () => false,
         addChild : child => child,
         sanitize : value => `${value}`
@@ -59,11 +55,11 @@ describe('Partial', () => {
     });
 
     describe('toString', () => {
-        it('must render elements with ids and interpolations with markers', () => {
+        it('must render elements with their mark and interpolations with markers', () => {
             const partial = makePartial(tag`<div class="${'btn'}">${'hi'}</div>`);
 
             expect(partial.toString()).to.equal(
-                '<div class="btn" data-rst-el="r1-1"><!--rst-s-r1-1-->hi<!--rst-e-r1-1--></div>'
+                '<div class="btn" data-rst><!--rst-s-->hi<!--rst-e--></div>'
             );
         });
 
@@ -84,32 +80,32 @@ describe('Partial', () => {
             partial.slots.forEach((slot, i) => expect(slot.descriptor).to.equal(parts[i]));
         });
 
-        it('must render a nested partial recursively, sharing the owner emission counters', () => {
+        it('must render a nested partial recursively', () => {
             const owner = makeOwner();
             const inner = makePartial(tag`<span class="${'i'}">${'x'}</span>`, owner);
             const outer = makePartial(tag`<div>${inner}</div>`, owner);
 
             expect(outer.toString()).to.equal(
-                '<div data-rst-el="r1-1"><!--rst-s-r1-1-->' +
-                    '<span class="i" data-rst-el="r1-2"><!--rst-s-r1-2-->x<!--rst-e-r1-2--></span>' +
-                '<!--rst-e-r1-1--></div>'
+                '<div data-rst><!--rst-s-->' +
+                    '<span class="i" data-rst><!--rst-s-->x<!--rst-e--></span>' +
+                '<!--rst-e--></div>'
             );
         });
 
         it('must render arrays by flattening each item', () => {
             const partial = makePartial(tag`<ul>${['a', 'b']}</ul>`);
 
-            expect(partial.toString()).to.equal('<ul data-rst-el="r1-1"><!--rst-s-r1-1-->ab<!--rst-e-r1-1--></ul>');
+            expect(partial.toString()).to.equal('<ul data-rst><!--rst-s-->ab<!--rst-e--></ul>');
         });
 
         it('must skip null and boolean values, keeping their markers empty', () => {
             const partial = makePartial(tag`<div>${null}${false}${true}</div>`);
 
             expect(partial.toString()).to.equal(
-                '<div data-rst-el="r1-1">' +
-                    '<!--rst-s-r1-1--><!--rst-e-r1-1-->' +
-                    '<!--rst-s-r1-2--><!--rst-e-r1-2-->' +
-                    '<!--rst-s-r1-3--><!--rst-e-r1-3-->' +
+                '<div data-rst>' +
+                    '<!--rst-s--><!--rst-e-->' +
+                    '<!--rst-s--><!--rst-e-->' +
+                    '<!--rst-s--><!--rst-e-->' +
                 '</div>'
             );
         });
@@ -120,7 +116,7 @@ describe('Partial', () => {
             const partial = makePartial(tag`${'solo'}`);
 
             expect(partial.isAnchored()).to.be.false;
-            expect(partial.toString()).to.equal('<!--rst-s-r1-1-->solo<!--rst-e-r1-1-->');
+            expect(partial.toString()).to.equal('<!--rst-s-->solo<!--rst-e-->');
         });
 
         it('must anchor a lone component tag, which writes no markers', () => {
@@ -154,14 +150,13 @@ describe('Partial', () => {
             const partial = makePartial(tag`<div class="${'btn'}">${'hi'}</div>`);
             document.body.innerHTML = partial.toString();
 
-            // Every ref comes out of the index: the elements in the order the render
-            // wrote them, the markers by their text.
+            // Every ref comes out of the index, in the order the render wrote it.
             partial.hydrate(new HydrationIndex(document.body));
 
-            expect(partial.slots[1].ref).to.equal(document.querySelector('[data-rst-el="r1-1"]'));
+            expect(partial.slots[1].ref).to.equal(document.querySelector('div'));
             const [start, end] = partial.slots[3].ref;
-            expect(start.data).to.equal('rst-s-r1-1');
-            expect(end.data).to.equal('rst-e-r1-1');
+            expect(start.data).to.equal('rst-s');
+            expect(end.data).to.equal('rst-e');
         });
     });
 
@@ -180,9 +175,9 @@ describe('Partial', () => {
 
     describe('hydration index', () => {
         const markup =
-            `<div ${Constants.ATTRIBUTE_ELEMENT}="r1-1">` +
-            `<section ${Constants.ATTRIBUTE_ELEMENT}="r2-1"><!--rst-s-r2-1--></section>` +
-            `<span ${Constants.ATTRIBUTE_ELEMENT}="r1-2"><!--rst-s-r1-1--></span>` +
+            `<div ${Constants.ATTRIBUTE_ELEMENT}>` +
+            `<section ${Constants.ATTRIBUTE_ELEMENT}><!--rst-s--><!--rst-e--></section>` +
+            `<span ${Constants.ATTRIBUTE_ELEMENT}><!--rst-s--><!--rst-e--></span>` +
             '</div>';
 
         it('must hand out a whole subtree in document order, nested components included', () => {
@@ -200,8 +195,22 @@ describe('Partial', () => {
             expect(index.nextElement()).to.equal(section);
             expect(index.nextElement()).to.equal(span);
             expect(index.nextElement()).to.be.undefined;
-            expect(index.comment('rst-s-r2-1')).to.equal(section.firstChild);
-            expect(index.comment('rst-s-r1-1')).to.equal(span.firstChild);
+        });
+
+        it('must hand out the markers in document order, leaving the template\'s comments out', () => {
+            document.body.innerHTML =
+                '<section><!--rst-s--><!--rst-e--></section>' +
+                '<span><!--rst-s--><!-- note --><!--rst-e--></span>';
+
+            const index = new HydrationIndex(document.body);
+            const section = document.querySelector('section');
+            const span = document.querySelector('span');
+
+            expect(index.nextMarker()).to.equal(section.firstChild);
+            expect(index.nextMarker()).to.equal(section.lastChild);
+            expect(index.nextMarker()).to.equal(span.firstChild);
+            expect(index.nextMarker()).to.equal(span.lastChild);
+            expect(index.nextMarker()).to.be.undefined;
         });
 
         it('must hand out an element root before the elements under it', () => {
@@ -226,7 +235,7 @@ describe('Partial', () => {
 
             index.nextElement();
             const intruder = document.createElement('p');
-            intruder.setAttribute(Constants.ATTRIBUTE_ELEMENT, 'r3-1');
+            intruder.setAttribute(Constants.ATTRIBUTE_ELEMENT, '');
             document.querySelector('div').insertBefore(intruder, span);
 
             expect(index.nextElement()).to.equal(document.querySelector('section'));

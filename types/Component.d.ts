@@ -198,6 +198,7 @@ declare class Component<P = Record<string, any>, S = any, M = any> extends View<
      * Mark a string as safe HTML to be rendered.
      * Rasti marks string literals as safe automatically when a component is created or when
      * using `this.html`. Only use this manually when you're sure the string is safe.
+     * It must not hold markup rendered by Rasti, such as a component's `toString()`.
      */
     static markAsSafeHTML(value: string): SafeHTML;
 
@@ -227,8 +228,9 @@ declare class Component<P = Record<string, any>, S = any, M = any> extends View<
      * - **Normal mount** (default): renders as HTML and appends it to `containerEl`.
      * - **Hydration mode**: assumes the DOM already contains the component's HTML (SSR).
      *
-     * If `containerEl` is omitted, the component is instantiated but not mounted.
-     * A component that has its own `el` hydrates onto that element instead.
+     * A component that has its own `el` hydrates onto that element instead, and needs no
+     * `containerEl`: its root element, or an element holding that component alone. Without
+     * either, the component is instantiated but not mounted.
      *
      * @param options Passed to the constructor.
      * @param containerEl Target DOM element.

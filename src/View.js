@@ -7,7 +7,7 @@ import viewOptions from './utils/viewOptions.js';
 import createDevelopmentErrorMessage from './utils/createDevelopmentErrorMessage.js';
 import createProductionErrorMessage from './utils/createProductionErrorMessage.js';
 
-import __DEV__ from './utils/dev.js';
+const __DEV__ = true;
 
 /**
  * - Listens for changes and renders the UI.
@@ -423,8 +423,8 @@ export default class View extends Emitter {
 
     /**
      * Reset the unique ID counter to 0.
-     * This is useful for server-side rendering scenarios where you want to ensure that
-     * the generated unique IDs match those on the client, enabling seamless hydration of components.
+     * Call it on the server before each page to keep the served markup short and the
+     * same on every request; hydration doesn't depend on it.
      * This method is inherited by {@link #module_component Component}.
      * @static
      */
@@ -437,9 +437,8 @@ export default class View extends Emitter {
  * Counter for generating unique IDs for view instances.  
  * This is primarily used to assign unique identifiers to each view instance (`this.uid`), which can be helpful for tasks like 
  * generating element IDs.  
- * {@link #module_component Component}s use `this.uid` to generate data attributes for their elements, to be looked up on hydration.  
- * For server-side rendering, this counter should be reset to `0` on every request to ensure that the generated 
- * unique IDs match those on the client, enabling seamless hydration of components.  
+ * {@link #module_component Component}s name the data attributes that delegate their events after `this.uid`. Hydration
+ * does not depend on it matching the server's: the served attributes are renamed to the client's.  
  * @static
  * @memberof module:View
  * @name uid

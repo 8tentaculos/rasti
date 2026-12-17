@@ -152,7 +152,7 @@ A `select`'s `value` is written before its options are updated, and only when it
 <select>${options.map(option => html`<option selected="${option === size}">${option}</option>`)}</select>
 ```
 
-The content of a `textarea` or a `script` is text, not markup, so it takes no interpolations: development builds throw when the template is parsed.
+The content of a `textarea`, a `script`, a `style` or a `title` is text, not markup, so it takes no interpolations: development builds throw when the template is parsed. Set dynamic styles through attributes (`class`, `style`, or `fill` in SVG) and a dynamic title through `document.title`.
 
 ## Event handlers
 
@@ -454,7 +454,7 @@ App.mount({ model }, document.body);
 Timer.mount({ model }, document.getElementById('clock'));
 ```
 
-Without an element, `mount(options)` only creates the component, as `new` does. `render()` then renders it in a detached fragment, and its element is yours to place: `sidebar.append(new Timer({ model }).render().el)`. The difference is when `onHydrate` runs: `mount` calls it once the element is in `el`, `render()` before it has been placed, so anything that needs the element in the document, such as measuring or focusing it, belongs to a component started with `mount`.
+Without an element, `mount(options)` only creates the component, as `new` does, unless the component has an `el` of its own, which it hydrates onto. `render()` then renders it in a detached fragment, and its element is yours to place: `sidebar.append(new Timer({ model }).render().el)`. The difference is when `onHydrate` runs: `mount` calls it once the element is in `el`, `render()` before it has been placed, so anything that needs the element in the document, such as measuring or focusing it, belongs to a component started with `mount`.
 
 Inside a template, a child is written as a component tag rather than built with `mount` or `new` (see [Component tags and built components](#component-tags-and-built-components)).
 
@@ -463,7 +463,8 @@ Inside a template, a child is written as a component tag rather than built with 
 On the server, a component renders to HTML with `toString()`. In the browser, `mount(options, el, true)` hydrates that markup instead of rendering it again:
 
 ```javascript
-// Server: reset the component counter on every request.
+// Server: reset the component counter on every request, to keep the markup short
+// and the same on every request.
 Component.resetUid();
 const html = `<!doctype html><html><body>${new App({ model })}</body></html>`;
 
@@ -471,4 +472,24 @@ const html = `<!doctype html><html><body>${new App({ model })}</body></html>`;
 App.mount({ model }, document.body, true);
 ```
 
-The browser has to render what the server rendered, with the same data and the same version of Rasti, and hydrate before creating any other component.
+The browser has to render what the server rendered, with the same data and the same version of Rasti.
+
+The page around the components needs no Rasti. A static page, built once or on every request, can hold the markup of several components rendered with `toString()`, and the browser hydrates each one as an island, leaving the rest of the page as it was served. Hydrated into one element, the islands take the served roots one after another, so they go in the order the server rendered them; given each its own root, they go in any order:
+
+```javascript
+// Server or build step: a static page with two islands.
+const html = `<main>
+    <h1>Shop</h1>
+    ${new Search()}
+    <section>${new Cart({ model })}</section>
+</main>`;
+
+// Browser: into one element, in the served order...
+const main = document.querySelector('main');
+Search.mount({}, main, true);
+Cart.mount({ model }, main, true);
+
+// ...or each onto its own root, in any order.
+Cart.mount({ model }, document.querySelector('.cart'), true);
+Search.mount({}, document.querySelector('.search'), true);
+```

@@ -9,7 +9,7 @@ import isVoidElement from '../utils/isVoidElement.js';
 import createDevelopmentErrorMessage from '../utils/createDevelopmentErrorMessage.js';
 import formatTemplateSource from '../utils/formatTemplateSource.js';
 
-import __DEV__ from '../utils/dev.js';
+const __DEV__ = true;
 
 /**
  * @module core/parseTemplate
@@ -188,21 +188,20 @@ const RE_LEADING_INDENT = new RegExp(`^\\s*\\n\\s*(?=${PH_ANY}|$)`);
 const RE_TRAILING_INDENT = new RegExp(`(^|${PH_ANY})\\s*\\n\\s*$`);
 /**
  * Elements whose content is kept verbatim: whitespace is significant in `pre` and
- * `textarea`, and `script` / `style` hold code rather than markup.
+ * `textarea`, `script` / `style` hold code rather than markup, and `title` holds text.
  * @type {RegExp}
  * @private
  */
-const RE_VERBATIM_ELEMENT = /^(?:pre|textarea|script|style)$/i;
+const RE_VERBATIM_ELEMENT = /^(?:pre|textarea|script|style|title)$/i;
 /**
- * Elements whose content an interpolation can't render into: a `textarea` holds its
- * default value as text, where the interpolation's markers would be written as
- * characters, and a `script` holds code. `title` and `style` are left out: inside
- * SVG they hold markup like any other element, and a template can't tell where it
- * will be rendered.
+ * Elements whose content an interpolation can't render into: their content is text,
+ * where the interpolation's markers would be written as characters. A `textarea`
+ * holds its default value, a `script` code, a `style` CSS and a `title` text. Inside
+ * SVG a `style` or a `title` holds markup, but takes no interpolations either.
  * @type {RegExp}
  * @private
  */
-const RE_TEXT_ELEMENT = /^(?:textarea|script)$/;
+const RE_TEXT_ELEMENT = /^(?:textarea|script|style|title)$/;
 
 /**
  * Any structural slot token or surviving placeholder, index captured.
@@ -647,9 +646,30 @@ const stripIndentation = (template) => {
 };
 
 /**
- * Throw when an interpolation is written inside a `textarea` or a `script` (see
- * `RE_TEXT_ELEMENT`): it would render its markers as text and fail on the first
- * update. Development only: a template is authored, not data-driven, so the mistake
+ * Why an interpolation can't render inside each text element, and what to write
+ * instead.
+ * @type {Object<string, string>}
+ * @private
+ */
+const TEXT_ELEMENT_MESSAGES = {
+    textarea :
+        'A <textarea> holds its value as text, where an interpolation can\'t\n' +
+        'render. Pass the value as an attribute instead:\n\n' +
+        '  <textarea>${value}</textarea>           ❌\n' +
+        '  <textarea value="${value}"></textarea>  ✅',
+    script : 'A <script> holds code, where an interpolation can\'t render.',
+    style :
+        'A <style> holds CSS as text, where an interpolation can\'t render. Set\n' +
+        'dynamic styles through attributes: `class`, `style`, or `fill` in SVG.',
+    title :
+        'A <title> holds text, where an interpolation can\'t render. Set a dynamic\n' +
+        'title through `document.title`.'
+};
+
+/**
+ * Throw when an interpolation is written inside a text element (see
+ * `RE_TEXT_ELEMENT`): it would render its markers as text and break the
+ * interpolations after it. Development only: a template is authored, not data-driven, so the mistake
  * surfaces the first time the template is parsed in development.
  * @param {string} template Template string with placeholders, none left in comments.
  * @param {Object} source The original template source, to point at the expression.
@@ -663,12 +683,7 @@ const checkTextElements = (template, source) => forEachNode(template, (match, te
     const formattedSource = formatTemplateSource(source, source.expressions[placeholder[1]], 'This interpolation');
     const error = new Error(createDevelopmentErrorMessage(
         `Interpolation inside a <${verbatim}>\n` +
-        (verbatim === 'textarea' ?
-            'A <textarea> holds its value as text, where an interpolation can\'t\n' +
-            'render. Pass the value as an attribute instead:\n\n' +
-            '  <textarea>${value}</textarea>           ❌\n' +
-            '  <textarea value="${value}"></textarea>  ✅' :
-            'A <script> holds code, where an interpolation can\'t render.') +
+        TEXT_ELEMENT_MESSAGES[verbatim] +
         (formattedSource ? `\n\nTemplate source:\n\n${formattedSource}` : '')
     ));
     // Already located in the template source: the component running the template

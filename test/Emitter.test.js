@@ -227,6 +227,38 @@ describe('Emitter', () => {
             expect(countA).to.equal(1);
             expect(countB).to.equal(1);
         });
+
+        it('must remove one registration of a listener added twice', () => {
+            const e = new Emitter();
+            let count = 0;
+            const listener = () => { count++; };
+
+            e.on('myEvent', listener);
+            e.on('myEvent', listener);
+
+            e.off('myEvent', listener);
+            e.emit('myEvent');
+            expect(count).to.equal(1);
+            expect(e.listeners['myEvent']).to.have.lengthOf(1);
+
+            e.off('myEvent', listener);
+            expect(e.listeners).to.not.exist;
+        });
+
+        it('must keep listening while removing listeners inside a listener', () => {
+            const e = new Emitter();
+            const calls = [];
+            const l2 = () => { calls.push('l2'); };
+            const l1 = () => { calls.push('l1'); e.off('myEvent', l1); e.off('myEvent', l2); };
+
+            e.on('myEvent', l1);
+            e.on('myEvent', l2);
+
+            // Listeners removed during an emit still run in that emit.
+            e.emit('myEvent');
+            expect(calls).to.deep.equal(['l1', 'l2']);
+            expect(e.listeners).to.not.exist;
+        });
     });
 
     describe('Inverse of Control methods', () => {
@@ -428,6 +460,42 @@ describe('Emitter', () => {
             e2.emit('event1');
             e2.emit('event2');
             expect(count).to.equal(2); // Should not increase
+        });
+
+        it('must keep other emitters listening with the same listener', () => {
+            const source = new Emitter();
+            const a = new Emitter();
+            const b = new Emitter();
+            let count = 0;
+            const listener = () => { count++; };
+
+            a.listenTo(source, 'change', listener);
+            b.listenTo(source, 'change', listener);
+
+            a.stopListening();
+            source.emit('change');
+            expect(count).to.equal(1);
+            expect(b.listeningTo).to.have.lengthOf(1);
+
+            b.stopListening(source, 'change', listener);
+            expect(source.listeners).to.not.exist;
+            expect(b.listeningTo).to.not.exist;
+        });
+
+        it('must stop one relationship of a listener registered twice', () => {
+            const source = new Emitter();
+            const e = new Emitter();
+            let count = 0;
+            const listener = () => { count++; };
+
+            const stop = e.listenTo(source, 'change', listener);
+            e.listenTo(source, 'change', listener);
+
+            stop();
+            source.emit('change');
+            expect(count).to.equal(1);
+            expect(e.listeningTo).to.have.lengthOf(1);
+            expect(source.listeners['change']).to.have.lengthOf(1);
         });
     });
 });

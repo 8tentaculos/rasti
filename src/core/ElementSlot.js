@@ -7,9 +7,9 @@ import createDevelopmentErrorMessage from '../utils/createDevelopmentErrorMessag
 import removeItem from '../utils/removeItem.js';
 import isOmittedAttribute from '../utils/isOmittedAttribute.js';
 
-import { ATTRIBUTE_ELEMENT } from './Constants.js';
+import { ATTRIBUTE_ELEMENT, ATTRIBUTE_EVENT_PREFIX } from './Constants.js';
 
-import __DEV__ from '../utils/dev.js';
+const __DEV__ = true;
 
 // Attributes the browser stops reflecting into the DOM once the user interacts with
 // the element, so patching the attribute alone is not enough: the property has to be
@@ -32,34 +32,23 @@ const syncProperty = (ref, attr, value) => {
 };
 
 /**
- * An element for a hydration error: its tag, when known, and its emission id.
- * @param {string|null} tag The tag name, or `null` when it is not known.
- * @param {string|null} id The emission id.
- * @return {string} The description.
- * @private
- */
-const describeElement = (tag, id) => `${tag ? `<${tag}> ` : ''}"${id}"`;
-
-/**
  * Reject a node that is not the one the slot wrote. Elements are handed out in
  * document order (see `HydrationIndex`), so a DOM that does not hold what the render
  * produced shifts every slot after it and the mistake surfaces far from its cause.
- * The emission id is still written on every element, and comparing it here keeps the
- * failure where it happens. Ids count position, so a node of another tag standing in
- * the same position carries the same id: the tag is compared too, when the template
- * names it. Development only.
+ * Comparing the tag, when the template names it, keeps the failure where it happens.
+ * Development only.
  * @param {ElementSlot} slot The slot being hydrated.
  * @private
  */
 const checkHydratedRef = (slot) => {
-    const { ref, id } = slot;
+    const { ref } = slot;
     const { tag } = slot.descriptor;
-    if (ref && ref.getAttribute(ATTRIBUTE_ELEMENT) === id && (!tag || ref.localName.toLowerCase() === tag)) return;
-    const found = ref ? describeElement(ref.localName, ref.getAttribute(ATTRIBUTE_ELEMENT)) : 'nothing';
+    if (ref && (!tag || ref.localName.toLowerCase() === tag)) return;
+    const found = ref ? `<${ref.localName}>` : 'nothing';
     throw new Error(createDevelopmentErrorMessage(
         'Hydration mismatch\n' +
         'Hydration takes the elements a render wrote in document order, and the DOM\n' +
-        `does not hold them: in the place of ${describeElement(tag, id)} it found ${found}.\n\n` +
+        `does not hold them: in the place of ${tag ? `<${tag}>` : 'an element'} it found ${found}.\n\n` +
         'Hydrating server-rendered markup requires the server and the client to render\n' +
         'the same template from the same version of Rasti, so the markup they produce\n' +
         'matches node for node.'
@@ -67,10 +56,38 @@ const checkHydratedRef = (slot) => {
 };
 
 /**
+ * Give a hydrated element the event attribute the client rendered, in place of the
+ * one served markup wrote for the same event type under another uid. An event
+ * attribute is named after the type's position and the uid of the component that
+ * delegates it (see `ATTRIBUTE_EVENT`): the position and the listener index come from
+ * the render, so server and client agree on them, but the uid comes from the order
+ * components were built in. Renaming it lets markup hydrate whatever the server's
+ * counter was and whatever the client built before. The served attribute is removed,
+ * since the uid it names may be a client component's, whose delegated listener would
+ * then match it.
+ * @param {Element} ref The hydrated element.
+ * @param {string} attr The event attribute the client rendered.
+ * @param {any} value Its value, the listener index.
+ * @private
+ */
+const adoptEventAttribute = (ref, attr, value) => {
+    // Up to the dash after the type's position: a uid may hold dashes of its own.
+    const prefix = attr.slice(0, attr.indexOf('-', ATTRIBUTE_EVENT_PREFIX.length) + 1);
+    const { attributes } = ref;
+    for (let i = 0; i < attributes.length; i++) {
+        const { name } = attributes[i];
+        if (name.startsWith(prefix)) {
+            ref.removeAttribute(name);
+            break;
+        }
+    }
+    ref.setAttribute(attr, value);
+};
+
+/**
  * The live state of one element with dynamic attributes, paired by position with the
- * `ElementDescriptor` it renders from. It holds the emission id assigned when the
- * element is written out, the DOM node hydration resolves that id to, and the
- * attributes last rendered, which the next update diffs against.
+ * `ElementDescriptor` it renders from. It holds the DOM node hydration resolves, and
+ * the attributes last rendered, which the next update diffs against.
  *
  * The slot reads the current expressions and the owner off its partial, so
  * only what varies per call travels as an argument.
@@ -81,29 +98,24 @@ const checkHydratedRef = (slot) => {
 class ElementSlot extends Slot {
     constructor(partial, descriptor) {
         super(partial, descriptor);
-        this.id = null;
         this.ref = null;
         this.previousAttributes = null;
     }
 
     /**
-     * Render the element's opening attributes, assigning its emission id on the first
-     * render and capturing the attributes for later diffing. The id is written beside
-     * them rather than through them: it never changes, so it needs neither escaping
-     * nor a place in the diff.
+     * Render the element's opening attributes, capturing them for later diffing, and
+     * the attribute marking the element as tracked. The mark is written beside them
+     * rather than through them: it never changes, so it needs neither escaping nor a
+     * place in the diff.
      * @return {string} The attributes HTML.
      */
     toString() {
-        if (this.id === null) this.id = this.partial.owner.nextElementId();
         if (__DEV__) warnUnsupportedAttribute(this.partial.constructor, this.descriptor);
         const sourceKeys = [];
         const attributes = this.buildAttributes(sourceKeys);
         this.previousAttributes = attributes;
-        // The emission id is written straight out: it never changes, so it is neither
-        // escaped nor diffed, and it stays out of what the update compares.
         const html = getAttributesHTML(attributes, sourceKeys);
-        const id = `${ATTRIBUTE_ELEMENT}="${this.id}"`;
-        return html ? `${html} ${id}` : id;
+        return html ? `${html} ${ATTRIBUTE_ELEMENT}` : ATTRIBUTE_ELEMENT;
     }
 
     /**
@@ -111,15 +123,19 @@ class ElementSlot extends Slot {
      * and write its attributes through to their properties, as an update does (see
      * `SYNC_PROPS`). The markup already sets most of them, but a `textarea` and a
      * `select` have no `value` attribute in HTML and read it from the property alone.
+     * An event attribute served under another uid is renamed to the client's (see
+     * `adoptEventAttribute`).
      * @param {HydrationIndex} index The hydration's node index.
      */
     hydrate(index) {
-        this.ref = index.nextElement();
+        const ref = this.ref = index.nextElement();
         if (__DEV__) checkHydratedRef(this);
         const attributes = this.previousAttributes;
         for (const attr in attributes) {
             const value = attributes[attr];
-            if (!isOmittedAttribute(value)) syncProperty(this.ref, attr, value);
+            if (isOmittedAttribute(value)) continue;
+            syncProperty(ref, attr, value);
+            if (attr.startsWith(ATTRIBUTE_EVENT_PREFIX) && !ref.hasAttribute(attr)) adoptEventAttribute(ref, attr, value);
         }
     }
 
@@ -149,7 +165,7 @@ class ElementSlot extends Slot {
      * Build the attributes object the element is rendered and diffed against: its
      * descriptors resolved against the current expressions, each event written as the
      * data-attribute that carries its listener's index, and the root treatment. The
-     * emission id is not among them — it is written out beside them and never
+     * tracking mark is not among them — it is written out beside them and never
      * changes, so it is nothing to diff.
      *
      * Root treatment: the component's root element — the root partial's first element,

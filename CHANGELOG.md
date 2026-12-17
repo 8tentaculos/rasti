@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Development check for interpolation markers on hydration.** Each interpolation checks that it took a start and an end marker, so a DOM that does not match the render fails where it happens.
+- **Interpolations inside a `style` or a `title` throw in development**, as they already did inside a `textarea` or a `script`: their content is text, where an interpolation can't render. Inside SVG too, where they are not supported either.
+- **Development warning for safe HTML holding markup rendered by Rasti.** `Component.markAsSafeHTML` with a component's `toString()` inside cannot hydrate: the engine does not walk into safe HTML, so the elements and markers there would be taken for the parts of the template after it. Interpolate the component itself.
+
+### Changed
+
+- **`Component.mount` hydrates a component with an `el` of its own without a container**, as `render()` does; it used to only create it.
+- **Smaller serialized markup, hydration independent of uids.** Tracked elements carry a valueless `data-rst` instead of an id, and interpolation markers carry none (`<!--rst-s-->` / `<!--rst-e-->`). Hydration renames the served event attributes to the client's uids, so the server's uids need not match the client's and the client may build components before hydrating (resetting the counter per request still keeps the markup short and deterministic). Hydrating into a container takes the served components inside it in the order they were written; pass each component's root element to hydrate them in any order. Server and client must run the same version; snapshot tests comparing exact HTML must be updated.
+- **`model.set` is faster.** A `set` that changes nothing no longer builds an object of changes, setting a single attribute (as `model.title = …` does) skips the intermediate object and loop, and listeners are called without building or spreading arrays of arguments unless the `set` was given extra ones. Lists that re-render rows whose props stay the same benefit the most.
+
+### Fixed
+
+- **The default template renders no content inside a `textarea`, a `script`, a `style` or a `title`**, where the content passed to it would be written as text.
+- **`off(type, listener)` removes one registration of the listener.** It used to remove every registration, so when two components listened to the same emitter with the same function, destroying one left the other unsubscribed. `stopListening` with a listener likewise stops one relationship. Removing listeners no longer copies the listener array either: destroying many components that listen to the same model was quadratic, and is now close to linear.
+- **`model.set(attributes)` no longer passes an extra `undefined` to its listeners.** Without extra arguments, `change` and `change:attribute` listeners received one argument more than with `model.set(key, value)`: an `undefined` where the extra arguments go.
+- **Production bundles built with esbuild no longer carry the development code.** esbuild kept the development warnings and messages in them, never run but still shipped (14.9 kB instead of 10.6 kB min+gzip), because the development mode came from a constant shared between modules, which it does not follow. Vite, webpack and Rollup were not affected.
+
 ## [5.0.1] - 2026-12-11
 
 ### Changed

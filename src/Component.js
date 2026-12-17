@@ -20,7 +20,7 @@ import formatTemplateSource from './utils/formatTemplateSource.js';
 
 import { ATTRIBUTE_ELEMENT } from './core/Constants.js';
 
-import __DEV__ from './utils/dev.js';
+const __DEV__ = true;
 
 /**
  * Same as getResult, but pass context as argument to the expression, so an arrow function
@@ -74,9 +74,9 @@ const getExpressionResult = (expression, context, meta) => {
 };
 
 /**
- * Throw a component error. Call sites pass the development message as
- * `__DEV__ && \`...\`` so the long string is dead code when `__DEV__` is false.
- * @param {string|boolean} devMessage The development message, or `false` when `__DEV__` is false.
+ * Throw a component error. Call sites pass the development message behind the
+ * development mode flag (`flag && \`...\``), so the long string is dead code in production.
+ * @param {string|boolean} devMessage The development message, or `false` in production.
  * @param {string} prodMessage The short production message.
  * @private
  */
@@ -263,9 +263,8 @@ function resolveRootAttributes() {
 /**
  * The adapter a component hands to its template engine: the same object is the
  * partial's owner and, while it renders, its host. It is created once per component
- * (in `ensureEngine`) and shared by the root partial and every nested partial, so the
- * emission counters (and therefore element / marker ids) are consistent across the
- * whole component. Every component-specific concern the engine needs is exposed here,
+ * (in `ensureEngine`) and shared by the root partial and every nested partial.
+ * Every component-specific concern the engine needs is exposed here,
  * so the engine never has to name `Component`: the engine declares what it expects as
  * the `ComponentAdapter` typedef (see `Partial`), and this class implements it.
  * @param {Component} component The owning component.
@@ -274,8 +273,6 @@ function resolveRootAttributes() {
 class ComponentAdapter {
     constructor(component) {
         this.component = component;
-        this.elementId = 0;
-        this.markerId = 0;
         // `null` when the component has no `attributes`, so the root element skips the call.
         this.rootAttributes = component.attributes ? resolveRootAttributes : null;
     }
@@ -294,24 +291,12 @@ class ComponentAdapter {
         return { attribute, index : eventsManager.addListener(listener, owner === this ? undefined : owner.component) };
     }
 
-    nextElementId() {
-        return `${this.component.uid}-${++this.elementId}`;
-    }
-
-    nextMarkerId() {
-        return `${this.component.uid}-${++this.markerId}`;
-    }
-
     addChild(child) {
         return this.component.addChild(child);
     }
 
     isChild(value) {
         return value instanceof Component;
-    }
-
-    childElementId(child) {
-        return child.rootPartial.rootElementId();
     }
 
     // Does not read `this`: the engine passes it around unbound.
@@ -337,20 +322,49 @@ class ComponentAdapter {
 }
 
 /**
- * The node to index when hydrating a component the server rendered into a container:
- * the component's root element, located by the emission id its render assigned it. A
- * component's template has a single root, so everything it rendered is inside that
- * element and the walk skips whatever else the container holds — the rest of the page,
- * when the container is `document.body`. Falls back to the container when the element
- * is not found there.
- * @param {Component} component The component being hydrated, already rendered.
- * @param {Node} container The element the server rendered the component into.
- * @return {Node} The node to index.
+ * Tags whose content is text, where the default template renders no content.
+ * @type {RegExp}
  * @private
  */
-const hydrationRoot = (component, container) => {
-    const selector = `[${ATTRIBUTE_ELEMENT}="${component.rootPartial.rootElementId()}"]`;
-    return container.querySelector(selector) || container;
+const RE_TEXT_TAG = /^(?:textarea|script|style|title)$/i;
+
+/**
+ * The served roots a hydration has taken, so the next component hydrated into the
+ * same container takes the next one.
+ * @type {WeakSet<Element>}
+ * @private
+ */
+const hydratedRoots = new WeakSet();
+
+/**
+ * The node to index when hydrating a component the server rendered into a container:
+ * the component's root element. A component's template has a single root, so
+ * everything it rendered is inside that element and the walk skips whatever else the
+ * container holds — the rest of the page, when the container is `document.body`.
+ *
+ * The root is the container itself when it carries the mark. Otherwise it is the first
+ * outermost marked element inside it that no hydration has taken, whether a child of
+ * the container or wrapped in static markup: components hydrated one after another
+ * into the same container take the roots in the order the server wrote them, as
+ * mounting appends them. Falls back to the container when it holds none.
+ * @param {Element} container The element the server rendered the component into.
+ * @return {Element} The node to index.
+ * @private
+ */
+const hydrationRoot = (container) => {
+    let root = container.hasAttribute(ATTRIBUTE_ELEMENT) ? container : null;
+    if (!root) {
+        let outermost = null;
+        root = Array.prototype.find.call(container.querySelectorAll(`[${ATTRIBUTE_ELEMENT}]`), el => {
+            // In document order an element's descendants follow it: skip the ones inside a root.
+            if (outermost && outermost.contains(el)) return false;
+            outermost = el;
+            return !hydratedRoots.has(el);
+        });
+    }
+    if (!root) return container;
+    hydratedRoots.add(root);
+    return root;
 };
 
 /**
@@ -776,7 +790,8 @@ export default class Component extends View {
      * The base implementation builds the element the way a view does: from `this.tag`
      * (defaulting to `div`) and the component's `attributes`, rendering the content the
      * parent slotted into it (`props.renderChildren`). A void tag renders self-closed
-     * and takes no content.
+     * and takes no content, and so does a tag whose content is text (`textarea`,
+     * `script`, `style`, `title`), where content can't render.
      *
      * ```javascript
      * // <section class="panel">Content</section>
@@ -806,14 +821,15 @@ export default class Component extends View {
     template() {
         const tag = getResult(this.tag, this) || 'div';
 
-        if (isVoidElement(tag)) {
+        const isVoid = isVoidElement(tag);
+        if (isVoid || RE_TEXT_TAG.test(tag)) {
             if (__DEV__ && this.props.renderChildren) {
                 throw new Error(createDevelopmentErrorMessage(
                     `Invalid template in ${this.constructor.name}#${this.uid}\n` +
-                    `\`${tag}\` is a void element, so it cannot render the content passed to it.`
+                    `\`${tag}\` is ${isVoid ? 'a void element' : 'an element whose content is text'}, so it cannot render the content passed to it.`
                 ));
             }
-            return this.partial`<${tag} />`;
+            return isVoid ? this.partial`<${tag} />` : this.partial`<${tag}></${tag}>`;
         }
 
         // The tag goes in as an expression rather than as template text, so each branch
@@ -845,10 +861,10 @@ export default class Component extends View {
      * const app = new App();
      *
      * console.log(app.toString());
-     * // <div data-rst-el="r1-1"><!--rst-s-r1-1--><button class="button" data-rst-el="r2-1">Click me</button><!--rst-e-r1-1--></div>
+     * // <div data-rst><!--rst-s--><button class="button" data-rst>Click me</button><!--rst-e--></div>
      *
      * console.log(`${app}`);
-     * // <div data-rst-el="r1-1"><!--rst-s-r1-1--><button class="button" data-rst-el="r2-1">Click me</button><!--rst-e-r1-1--></div>
+     * // <div data-rst><!--rst-s--><button class="button" data-rst>Click me</button><!--rst-e--></div>
      */
     toString() {
         // Everything a render needs is built here, on the first one.
@@ -964,14 +980,18 @@ export default class Component extends View {
         let root, fragment;
         // If `this.el` is a function, call it to get the element.
         if (this.el) root = this.el = getResult(this.el, this);
-        else if (shouldHydrateExistingDOM) root = hydrationRoot(this, containerEl);
+        else if (shouldHydrateExistingDOM) root = hydrationRoot(containerEl);
         else root = fragment = parseHTML(html, containerEl);
         // Index the elements and markers the render wrote.
         const index = new HydrationIndex(root);
         // A fresh render is indexed before it is appended, so the walk covers its content
         // alone, and hydrated after, so `onHydrate` finds it in the container.
         if (fragment && containerEl) containerEl.append(fragment);
-        return this.hydrate(index);
+        this.hydrate(index);
+        // A root hydrated from served markup is taken, wherever it was found, so no later
+        // hydration into a container holding it takes it again.
+        if (!fragment) hydratedRoots.add(this.el);
+        return this;
     }
 
     /**
@@ -1159,6 +1179,7 @@ export default class Component extends View {
      * as safe HTML when the component is {@link #module_component_create created} and when
      * using the {@link #module_component__partial Component.partial} method.
      * Be sure that the string is safe to be rendered, as it will be inserted into the DOM without any sanitization.
+     * It must not hold markup rendered by Rasti, such as a component's `toString()`: interpolate the component itself.
      * @static
      * @param {string} value
      * @return {object} An opaque safe HTML value.
@@ -1192,6 +1213,9 @@ export default class Component extends View {
      * **Mounting modes:**
      * - **Normal mount** (default): Renders the component as HTML and appends it to the provided element. Use this for client-side rendering.
      * - **Hydration mode**: Assumes the DOM already contains the component's HTML (from server-side rendering).
+     *   `containerEl` is the component's root element, or an element that holds it: the component takes the first
+     *   root inside it that no other hydration has taken, so several components served into one page are hydrated
+     *   as islands, into one element in the order the server rendered them, or each onto its own root in any order.
      *
      * If `containerEl` is not provided, the component is instantiated but not mounted (the same as using `new Component(options)`). You can mount it later by calling `render()` and appending the element (`this.el`) to the DOM.
      *
@@ -1199,10 +1223,11 @@ export default class Component extends View {
      * @param {object} [options={}] The component options. These will be passed to the constructor and can include
      *                              `model`, `state`, `props`, lifecycle methods, and any other component-specific options.
      * @param {node} [containerEl] The DOM element where the component will be mounted. If provided, the component
-     *                             will be rendered and appended to this element. If not provided, the component is
-     *                             created but not mounted. A component that has its own `el` (an option, a class
-     *                             field, or a function that returns it) hydrates onto that element instead, as
-     *                             `render()` does, and the container is not used.
+     *                             will be rendered and appended to this element. A component that has its own `el`
+     *                             (an option, a class field, or a function that returns it) hydrates onto that
+     *                             element instead, as `render()` does, and needs no container: its root element, or
+     *                             an element holding that component alone. Without either, the component is created
+     *                             but not mounted.
      * @param {boolean} [shouldHydrateExistingDOM=false] If `true`, enables hydration mode for server-side rendering. The
      *                                                   component will assume the DOM already contains its HTML structure
      *                                                   and will only hydrate it. If `false` (default), the component will
@@ -1237,8 +1262,8 @@ export default class Component extends View {
     static mount(options, containerEl, shouldHydrateExistingDOM) {
         // Instantiate component.
         const component = new this(options);
-        // If `containerEl` is passed, mount component.
-        if (containerEl) component.renderInitial(containerEl, shouldHydrateExistingDOM);
+        // Render it into the container, or onto an element of its own.
+        if (containerEl || component.el) component.renderInitial(containerEl, shouldHydrateExistingDOM);
         // Return component instance.
         return component;
     }

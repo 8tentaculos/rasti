@@ -236,10 +236,15 @@ describe('parseTemplate', () => {
             expect(parse(tag`<div><!-- <textarea>${'a'}</textarea> --></div>`)).not.to.throw();
         });
 
-        it('must accept interpolations inside a title or a style', () => {
-            // Inside SVG they hold markup, and a template can't tell where it renders.
-            expect(parse(tag`<circle><title>${'a'}</title></circle>`)).not.to.throw();
-            expect(parse(tag`<svg><style>.a { fill: ${'red'}; }</style></svg>`)).not.to.throw();
+        it('must throw on an interpolation inside a style or a title, in SVG too', () => {
+            expect(parse(tag`<div><style>.a { color: ${'red'}; }</style></div>`)).to.throw(/Interpolation inside a <style>/);
+            expect(parse(tag`<head><title>${'a'}</title></head>`)).to.throw(/Interpolation inside a <title>/);
+            expect(parse(tag`<svg><style>.a { fill: ${'red'}; }</style></svg>`)).to.throw(/Interpolation inside a <style>/);
+            expect(parse(tag`<circle><TITLE>a ${'b'}</TITLE></circle>`)).to.throw(/Interpolation inside a <title>/);
+        });
+
+        it('must accept interpolations around a style or a title', () => {
+            expect(parse(tag`<div><title>a</title><style>.a {}</style><p>${'b'}</p></div>`)).not.to.throw();
         });
     });
 

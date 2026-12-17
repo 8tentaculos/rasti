@@ -1,6 +1,17 @@
 import validateListener from './utils/validateListener.js';
 
 /**
+ * Removes a type from the listeners object.
+ * @param {Emitter} emitter The emitter to remove the type from.
+ * @param {string} type The type to remove.
+ * @private
+ */
+const removeType = (emitter, type) => {
+    delete emitter.listeners[type];
+    if (!Object.keys(emitter.listeners).length) delete emitter.listeners;
+};
+
+/**
  * `Emitter` is a class that provides an easy way to implement the observer pattern 
  * in your applications.  
  * It can be extended to create new classes that have the ability to emit and bind custom named events.   
@@ -112,12 +123,12 @@ export default class Emitter {
     /**
      * Removes event listeners with flexible parameter combinations.
      * @param {string} [type] Type of the event (e.g. `change`). If not provided, removes ALL listeners from this emitter.
-     * @param {Function} [listener] Specific callback function to remove. If not provided, removes all listeners for the specified type.
+     * @param {Function} [listener] Specific callback function to remove. If it was added more than once, only its oldest registration is removed. If not provided, removes all listeners for the specified type.
      * 
      * **Behavior based on parameters:**
      * - `off()` - Removes ALL listeners from this emitter
      * - `off(type)` - Removes all listeners for the specified event type
-     * - `off(type, listener)` - Removes the specific listener for the specified event type
+     * - `off(type, listener)` - Removes one registration of the listener for the specified event type
      * 
      * @example
      * // Remove all listeners from this emitter
@@ -145,14 +156,15 @@ export default class Emitter {
         if (!this.listeners[type]) return;
         // No listener provided, remove all listeners for specified type.
         if (!listener) {
-            delete this.listeners[type];
+            removeType(this, type);
         } else {
             // Remove specific listener.
-            this.listeners[type] = this.listeners[type].filter(fn => fn !== listener);
-            if (!this.listeners[type].length) delete this.listeners[type];
+            const t = this.listeners[type];
+            const i = t.indexOf(listener);
+            if (i !== -1) t.splice(i, 1);
+            // Remove listeners array if it's empty.
+            if (!t.length) removeType(this, type);
         }
-        // Remove listeners object if it's empty.
-        if (!Object.keys(this.listeners).length) delete this.listeners;
     }
 
     /**
@@ -172,7 +184,8 @@ export default class Emitter {
         if (!this.listeners || !this.listeners[type]) return;
         // Call listeners. Use `slice` to make a copy and prevent errors when 
         // removing listeners inside a listener.
-        this.listeners[type].slice().forEach(fn => fn(...args));
+        const listeners = this.listeners[type].slice();
+        for (let i = 0, l = listeners.length; i < l; i++) listeners[i](...args);
     }
 
     /**
@@ -241,13 +254,13 @@ export default class Emitter {
      * 
      * @param {Emitter} [emitter] The emitter to stop listening to. If not provided, stops listening to ALL emitters.
      * @param {string} [type] The type of event to stop listening to. If not provided, stops listening to all event types from the specified emitter.
-     * @param {Function} [listener] The specific listener to remove. If not provided, removes all listeners for the specified event type from the specified emitter.
+     * @param {Function} [listener] The specific listener to remove. If it was registered more than once, only one relationship is stopped. If not provided, removes all listeners for the specified event type from the specified emitter.
      * 
      * **Behavior based on parameters:**
      * - `stopListening()` - Stops listening to ALL events from ALL emitters
      * - `stopListening(emitter)` - Stops listening to all events from the specified emitter
      * - `stopListening(emitter, type)` - Stops listening to the specified event type from the specified emitter
-     * - `stopListening(emitter, type, listener)` - Stops listening to the specific listener for the specific event from the specific emitter
+     * - `stopListening(emitter, type, listener)` - Stops one relationship of the specific listener for the specific event from the specific emitter
      * 
      * @example
      * // Stop listening to all events from all emitters (complete cleanup)
@@ -270,20 +283,23 @@ export default class Emitter {
     stopListening(emitter, type, listener) {
         // No listeningTo object.
         if (!this.listeningTo) return;
-        // Remove listener from the array of listeners.
-        this.listeningTo = this.listeningTo.filter(item => {
-            if (
-                !emitter ||
-                (emitter === item.emitter && !type) ||
-                (emitter === item.emitter && type === item.type && !listener) ||
-                (emitter === item.emitter && type === item.type && listener === item.listener)
-            ) {
+        // Stop each matching relationship.
+        for (let i = 0, l = this.listeningTo.length; i < l; i++) {
+            const item = this.listeningTo[i];
+            if (!emitter || (emitter === item.emitter && (!type || (type === item.type && (!listener || listener === item.listener))))) {
+                // Unbind listener from emitter.
                 item.emitter.off(item.type, item.listener);
-                return false;
+                if (emitter) {
+                    // Without an emitter every relationship goes, so `listeningTo` is deleted after the loop.
+                    this.listeningTo.splice(i, 1);
+                    i--;
+                    l--;
+                }
+                // A listener stops one relationship, as `off` removes one registration.
+                if (listener) break;
             }
-            return true;
-        });
-        // Remove listeningTo object if it's empty.
-        if (!this.listeningTo.length) delete this.listeningTo;
+        }
+        // Remove listeningTo array if it's empty or every relationship was stopped.
+        if (!emitter || !this.listeningTo.length) delete this.listeningTo;
     }
 }
