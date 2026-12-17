@@ -7,7 +7,7 @@ import viewOptions from './utils/viewOptions.js';
 import createDevelopmentErrorMessage from './utils/createDevelopmentErrorMessage.js';
 import createProductionErrorMessage from './utils/createProductionErrorMessage.js';
 
-import __DEV__ from './utils/dev.js';
+const __DEV__ = true;
 
 /**
  * - Listens for changes and renders the UI.

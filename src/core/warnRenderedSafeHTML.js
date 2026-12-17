@@ -2,7 +2,7 @@ import warnTemplate from './warnTemplate.js';
 
 import { ATTRIBUTE_ELEMENT, MARKER_START, MARKER_END } from './Constants.js';
 
-import __DEV__ from '../utils/dev.js';
+const __DEV__ = true;
 
 /**
  * Matches an interpolation marker, or an element carrying the tracking mark.

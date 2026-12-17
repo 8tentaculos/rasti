@@ -15,7 +15,7 @@ import increasingSubsequence from '../utils/increasingSubsequence.js';
 
 import { MARKER_START, MARKER_END, MARKER_RECYCLED } from './Constants.js';
 
-import __DEV__ from '../utils/dev.js';
+const __DEV__ = true;
 
 /**
  * The comment an interpolation's content starts after.

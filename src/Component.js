@@ -20,7 +20,7 @@ import formatTemplateSource from './utils/formatTemplateSource.js';
 
 import { ATTRIBUTE_ELEMENT } from './core/Constants.js';
 
-import __DEV__ from './utils/dev.js';
+const __DEV__ = true;
 
 /**
  * Same as getResult, but pass context as argument to the expression, so an arrow function
@@ -74,9 +74,9 @@ const getExpressionResult = (expression, context, meta) => {
 };
 
 /**
- * Throw a component error. Call sites pass the development message as
- * `__DEV__ && \`...\`` so the long string is dead code when `__DEV__` is false.
- * @param {string|boolean} devMessage The development message, or `false` when `__DEV__` is false.
+ * Throw a component error. Call sites pass the development message behind the
+ * development mode flag (`flag && \`...\``), so the long string is dead code in production.
+ * @param {string|boolean} devMessage The development message, or `false` in production.
  * @param {string} prodMessage The short production message.
  * @private
  */

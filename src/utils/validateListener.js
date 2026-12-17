@@ -1,6 +1,7 @@
 import createDevelopmentErrorMessage from './createDevelopmentErrorMessage.js';
 import createProductionErrorMessage from './createProductionErrorMessage.js';
-import __DEV__ from './dev.js';
+
+const __DEV__ = true;
 
 /**
  * Validates that the listener is a function.

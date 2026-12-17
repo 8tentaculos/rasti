@@ -10,6 +10,9 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
 // License notice for the `dist` bundles, which are distributed on their own (CDN, script tag).
 const banner = `/*! rasti v${version} | (c) 2018-present Alberto Masuelli | MIT | https://rasti.js.org */`;
 
+// Modules in development mode declare `const __DEV__ = true;`. Each build deletes that
+// declaration and writes the mode at every use, where bundlers can drop dead branches
+// without following a constant through its declaration.
 const config = [
     // One ES module per source file under dist/esm, the package entry for bundlers and Node.
     // Source maps point to src/, which ships in the package.
@@ -36,7 +39,8 @@ const config = [
         },
         plugins : [
             replace({
-                'const __DEV__ = true;' : 'const __DEV__ = process.env.NODE_ENV !== \'production\';',
+                'const __DEV__ = true;' : '',
+                __DEV__ : '(process.env.NODE_ENV !== \'production\')',
                 preventAssignment : true,
                 sourcemap : true
             })
@@ -55,7 +59,8 @@ const config = [
         },
         plugins : [
             replace({
-                'const __DEV__ = true;' : 'const __DEV__ = true;',
+                'const __DEV__ = true;' : '',
+                __DEV__ : 'true',
                 preventAssignment : true
             })
         ]
@@ -70,7 +75,8 @@ const config = [
         },
         plugins : [
             replace({
-                'const __DEV__ = true;' : 'const __DEV__ = false;',
+                'const __DEV__ = true;' : '',
+                __DEV__ : 'false',
                 preventAssignment : true,
                 sourcemap : true
             }),
@@ -89,7 +95,8 @@ const config = [
         },
         plugins : [
             replace({
-                'const __DEV__ = true;' : 'const __DEV__ = true;',
+                'const __DEV__ = true;' : '',
+                __DEV__ : 'true',
                 preventAssignment : true
             })
         ]
@@ -105,7 +112,8 @@ const config = [
         },
         plugins : [
             replace({
-                'const __DEV__ = true;' : 'const __DEV__ = false;',
+                'const __DEV__ = true;' : '',
+                __DEV__ : 'false',
                 preventAssignment : true,
                 sourcemap : true
             }),

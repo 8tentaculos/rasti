@@ -3,7 +3,7 @@ import Emitter from './Emitter.js';
 import getResult from './utils/getResult.js';
 import createDevelopmentWarningMessage from './utils/createDevelopmentWarningMessage.js';
 
-import __DEV__ from './utils/dev.js';
+const __DEV__ = true;
 
 /**
  * The prototypes a class keeps for the sets of attributes its models hold, by class and

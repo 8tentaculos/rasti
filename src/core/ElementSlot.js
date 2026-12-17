@@ -9,7 +9,7 @@ import isOmittedAttribute from '../utils/isOmittedAttribute.js';
 
 import { ATTRIBUTE_ELEMENT, ATTRIBUTE_EVENT_PREFIX } from './Constants.js';
 
-import __DEV__ from '../utils/dev.js';
+const __DEV__ = true;
 
 // Attributes the browser stops reflecting into the DOM once the user interacts with
 // the element, so patching the attribute alone is not enough: the property has to be

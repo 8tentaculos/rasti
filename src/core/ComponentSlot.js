@@ -1,7 +1,7 @@
 import InterpolationSlot from './InterpolationSlot.js';
 import warnUnsupportedAttribute from './warnUnsupportedAttribute.js';
 
-import __DEV__ from '../utils/dev.js';
+const __DEV__ = true;
 
 /**
  * The live state of one component tag (`<${Comp} .../>`). A component tag is an

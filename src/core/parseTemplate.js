@@ -9,7 +9,7 @@ import isVoidElement from '../utils/isVoidElement.js';
 import createDevelopmentErrorMessage from '../utils/createDevelopmentErrorMessage.js';
 import formatTemplateSource from '../utils/formatTemplateSource.js';
 
-import __DEV__ from '../utils/dev.js';
+const __DEV__ = true;
 
 /**
  * @module core/parseTemplate

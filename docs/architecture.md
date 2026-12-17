@@ -32,7 +32,7 @@ src/
     Slot.js and the five slot classes
     HydrationIndex.js
     *Descriptor.js, Attribute.js, Constants.js, …
-  utils/            DOM, HTML, errors, `__DEV__`
+  utils/            DOM, HTML, errors
 ```
 
 The engine never names `Component`. What it needs from the component world arrives through a `ComponentAdapter`. A partial holds one adapter as its **owner** and another as its **host**; tests fake the same interface and production builds it in `Component`.
@@ -348,13 +348,15 @@ Without the third argument, `mount(options, containerEl)` renders into a fragmen
 
 ## 8. Development mode
 
-`src/utils/dev.js` exports `__DEV__`, `true` in source. Builds replace that binding:
+Each module with development-only code declares `const __DEV__ = true;`, so `src` runs as it is, in development mode. Builds delete that declaration and replace every `__DEV__` with:
 
-| Build                                          | `__DEV__`                               |
-|------------------------------------------------|-----------------------------------------|
-| Per-module ESM tree (`dist/esm`)               | `process.env.NODE_ENV !== 'production'` |
-| Bundles `rasti.esm.js`, `rasti.umd.js`         | `true`                                  |
-| Bundles `rasti.esm.min.js`, `rasti.umd.min.js` | `false`, then terser                    |
+| Build                                          | `__DEV__`                                 |
+|------------------------------------------------|-------------------------------------------|
+| Per-module ESM tree (`dist/esm`)               | `(process.env.NODE_ENV !== 'production')` |
+| Bundles `rasti.esm.js`, `rasti.umd.js`         | `true`                                    |
+| Bundles `rasti.esm.min.js`, `rasti.umd.min.js` | `false`, then terser                      |
+
+The mode is written at every use rather than kept in a shared constant, because some bundlers (esbuild) only drop a branch whose condition they can evaluate where it stands.
 
 Terser drops what is left in dead position: `__DEV__ ? … : …`, `__DEV__ && …`, `if (__DEV__)`. Development strings must sit behind one of those forms, not behind a helper that would keep them alive. Component errors pass the long message as ``__DEV__ && `…` `` into a module-level throw helper so the min bundle keeps only the short production line.
 
